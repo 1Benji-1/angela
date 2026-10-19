@@ -45,16 +45,16 @@ class TestRecommender(unittest.TestCase):
         self.assertEqual(len(recs), 2)
         self.assertEqual(cand_count, 2)
 
-        # Candidate item 2 had rating 5.0 * 0.5 = 2.5
-        # Candidate item 3 had rating 3.8 * 0.5 = 1.9
+        # Single neighbour with Jaccard 0.5: the weighted mean reduces to the rating
+        # itself, so item 2 (rated 5.0) scores 5.0 and item 3 (rated 3.8) scores 3.8.
         top_item_id, top_score, source_user = recs[0]
         self.assertEqual(top_item_id, 2)
         self.assertEqual(source_user, 1)
-        self.assertAlmostEqual(top_score, 2.5, places=4)
+        self.assertAlmostEqual(top_score, 5.0, places=4)
 
         second_item_id, second_score, _ = recs[1]
         self.assertEqual(second_item_id, 3)
-        self.assertAlmostEqual(second_score, 1.9, places=4)
+        self.assertAlmostEqual(second_score, 3.8, places=4)
 
     def test_no_recommendations_for_isolated_user(self):
         # User 2 has no overlap with User 0 or User 1
@@ -68,6 +68,61 @@ class TestRecommender(unittest.TestCase):
         # User 0 already rated item 0 and item 1, so they MUST NOT appear
         self.assertNotIn(0, recommended_items)
         self.assertNotIn(1, recommended_items)
+
+
+    def test_score_is_similarity_weighted_mean(self):
+        """Two neighbours who both love an item must not dilute each other's score.
+
+        Score must be sum(rating * similarity) / sum(similarity), so an item loved by
+        two equally-similar neighbours scores 5.0, never 5.0/2.
+        """
+        matrix = SparseMatrix(n_rows=3, n_cols=3)
+        bitsets = {user_id: BitSet() for user_id in range(3)}
+
+        def rate(user_id, item_id, value):
+            matrix.set(user_id, item_id, value)
+            bitsets[user_id].add(item_id)
+
+        # Target likes item 0.
+        rate(0, 0, 5.0)
+        # Two neighbours, each sharing exactly one item with the target (Jaccard 0.5),
+        # both loving item 2.
+        rate(1, 0, 5.0)
+        rate(1, 2, 5.0)
+        rate(2, 0, 5.0)
+        rate(2, 2, 5.0)
+
+        recommender = Recommender(matrix, bitsets)
+        similars = recommender.get_similar_users(0)
+        self.assertEqual([user_id for user_id, _ in similars], [1, 2])
+        self.assertAlmostEqual(similars[0][1], 0.5, places=4)
+
+        recs, _, _ = recommender.recommend(0, k=5)
+        self.assertEqual(len(recs), 1)
+
+        item_id, score, _ = recs[0]
+        self.assertEqual(item_id, 2)
+        self.assertAlmostEqual(score, 5.0, places=4)
+
+    def test_more_similar_neighbours_never_lower_the_score(self):
+        """Adding a corroborating neighbour must not push a score down."""
+        def build(neighbour_count):
+            matrix = SparseMatrix(n_rows=1 + neighbour_count, n_cols=3)
+            bitsets = {user_id: BitSet() for user_id in range(1 + neighbour_count)}
+            matrix.set(0, 0, 5.0)
+            bitsets[0].add(0)
+            for neighbour in range(1, 1 + neighbour_count):
+                matrix.set(neighbour, 0, 5.0)
+                bitsets[neighbour].add(0)
+                matrix.set(neighbour, 2, 5.0)
+                bitsets[neighbour].add(2)
+            return Recommender(matrix, bitsets).recommend(0, k=5)[0]
+
+        one = build(1)[0][1]
+        three = build(3)[0][1]
+        self.assertAlmostEqual(one, 5.0, places=4)
+        self.assertAlmostEqual(three, 5.0, places=4)
+        self.assertGreaterEqual(three, one)
 
 
 if __name__ == "__main__":

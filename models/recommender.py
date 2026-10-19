@@ -43,7 +43,8 @@ class Recommender:
             return [], [], 0
 
         similar_users = self.get_similar_users(target_user_id)
-        candidate_scores: dict[int, list[float]] = {}
+        weighted_sum: dict[int, float] = {}
+        similarity_sum: dict[int, float] = {}
         candidate_sources: dict[int, int] = {}
 
         for sim_id, sim_weight in similar_users:
@@ -53,15 +54,23 @@ class Recommender:
                 if not target_bitset.contains(item_id):
                     rating = self.matrix.get(sim_id, item_id, default=0.0)
                     if rating >= min_rating:
-                        if item_id not in candidate_scores:
-                            candidate_scores[item_id] = []
+                        if item_id not in weighted_sum:
+                            weighted_sum[item_id] = 0.0
+                            similarity_sum[item_id] = 0.0
+                            # First contributor wins, and similar_users is sorted
+                            # by descending similarity, so it is the closest match.
                             candidate_sources[item_id] = sim_id
-                        candidate_scores[item_id].append(rating * sim_weight)
+                        weighted_sum[item_id] += rating * sim_weight
+                        similarity_sum[item_id] += sim_weight
 
         ranked = []
-        for item_id, scores in candidate_scores.items():
-            avg_score = sum(scores) / len(scores)
-            ranked.append((item_id, avg_score, candidate_sources[item_id]))
+        for item_id, weighted in weighted_sum.items():
+            total_similarity = similarity_sum[item_id]
+            # Similarity-weighted mean: sum(rating * similarity) / sum(similarity).
+            # Normalising by the similarity mass keeps the score comparable to a
+            # rating scale and stops corroborating neighbours from diluting it.
+            score = weighted / total_similarity if total_similarity > 0 else 0.0
+            ranked.append((item_id, score, candidate_sources[item_id]))
 
         ranked.sort(key=lambda x: x[1], reverse=True)
-        return ranked[:k], similar_users, len(candidate_scores)
+        return ranked[:k], similar_users, len(weighted_sum)
