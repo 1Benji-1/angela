@@ -50,7 +50,7 @@ main.py
         app_view.py     Raíz: elige entre selector de perfil y catálogo.
         profile_view.py Pantalla "¿Quién está viendo?".
         catalog_view.py Catálogo, recomendaciones y calificaciones.
-        theme.py        Paleta, tarjetas y utilidades de UI.
+        theme.py        Utilidades de UI (fuente monoespaciada y safe_update).
   └── controllers/      Orquestación y contrato de la aplicación.
         catalog_service.py  Fachada entre la UI y los modelos.
   └── models/           Estructuras de datos y algoritmos. Sin dependencia de Flet.
@@ -84,7 +84,8 @@ Las coordenadas fuera de rango lanzan `IndexError` en las tres operaciones.
 
 La ventaja frente a una matriz densa es el costo: una matriz densa de
 `U × P` celdas pasa a `O(U + P)` encabezados más `O(celdas ocupadas)` nodos.
-`Metrics` expone esa comparación y el porcentaje de ahorro.
+`Metrics` expone esa comparación y el porcentaje de ahorro; la barra lateral
+del catálogo lo muestra para la matriz en uso.
 
 ### `BitSet` — vector de bits
 
@@ -146,12 +147,23 @@ Cinco vistas de una versión anterior (`data_view`, `ratings_view`,
 `sparse_matrix_view`, `bitset_view`, `recommendations_view`) ya fueron
 eliminadas: `CatalogView` las había reemplazado y no las importaba nadie.
 
-Queda código sin consumidores, conservado a propósito:
+La paleta y las factorías de tarjetas que quedaban sin consumidores en
+`views/theme.py` también se eliminaron. No eran "la paleta que la UI ignora":
+solo tres de sus quince constantes coincidían con un color realmente en uso, y
+por casualidad. Las otras doce eran tokens de GitHub Primer (`#0D1117`,
+`#2F6FEB`, `#CF222E`, …) de un diseño anterior más sobrio, mientras
+`CatalogView` usa una paleta estilo Netflix con literales Tailwind/slate
+(`#111827`, `#2563EB`, `#E50914`). Cablearlas no habría sido una limpieza sino
+repintar la aplicación entera, así que el módulo quedó reducido a `FONT_MONO` y
+`safe_update`.
 
-- `models/metrics.py` — cálculo de dispersión, memoria densa vs. dispersa y
-  ahorro. No lo usa ninguna vista hoy; es la base para volver a mostrar el
-  panel de memoria.
-- `views/theme.py` — las constantes de paleta y las factorías
-  `create_technical_card` / `create_status_badge`. `CatalogView` escribe sus
-  colores como literales en lugar de consumir la paleta, así que hoy están sin
-  usar. Unificarlos es un refactor de UI, no una corrección.
+`models/metrics.py` ya tiene consumidor: la barra lateral del catálogo muestra
+ocupación, memoria densa contra dispersa y el ahorro. Con los datos de demo
+actuales (5 usuarios × 15 películas, 20 celdas ocupadas) el resultado es
+**negativo**: 1120 B en dispersa contra 600 B en densa, porque el costo por
+nodo todavía no se amortiza y la matriz no es lo bastante dispersa. Es una
+propiedad de los datos de demo, y el propio panel lo aclara en pantalla.
+
+Queda un refactor de UI sin hacer: `CatalogView` escribe sus colores como
+literales en vez de consumir una fuente única. Unificarlos sigue siendo un
+refactor, no una corrección.
