@@ -8,4 +8,6 @@ def main(page: ft.Page):
 
 
 if __name__ == "__main__":
-    ft.app(target=main)
+    # ft.run is the current entrypoint; ft.app() is deprecated since Flet 0.80
+    # and only forwards here, but it warns on every start.
+    ft.run(main)
