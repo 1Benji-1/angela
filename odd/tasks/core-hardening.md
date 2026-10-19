@@ -60,17 +60,20 @@ S12 — Optional, unscheduled: persistence, and refreshing only the visible tab.
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
 | T1 | — | inline | done | git init + baseline `03cc870`, branch `fix/core-correctness` |
-| T2 | S3 | inline | pending | |
-| T3 | S4 | inline | pending | |
-| T4 | S1,S2 | inline | pending | |
-| T5 | S6 | inline | pending | |
-| T6 | S5 | inline | pending | |
-| T7 | S7 | inline | pending | |
-| T8 | S8 | inline | pending | |
+| T2 | S3 | inline | done | `49e793b` — RED 3 fails (2.5 != 5.0) -> GREEN 18/18 |
+| T3 | S4 | inline | done | `7006b0a` — RED 3 -> GREEN 21/21; Jaccard + candidates byte-identical to baseline |
+| T4 | S1,S2 | inline | done | `aec763f` — RED 7 errors + 2 fails -> GREEN 32/32 |
+| T5 | S6 | inline | done | `4ea919c` — RED 9 errors -> GREEN 41/41; full flow byte-identical to baseline |
+| T6 | S5 | inline | done | `8bf2322` — RED 6 fails (ValueError not raised) -> GREEN 50/50 |
+| T7 | S7 | inline | done | `c8b47d1` — RED 1 import error -> GREEN 54/54 |
+| T8 | S8 | inline | done | satisfied by the tests added in T2-T7; no separate commit |
 | T9 | S9 | blocked | blocked | needs user decision |
 | T10 | S10 | blocked | blocked | needs user decision |
-| T11 | S11 | inline | pending | |
+| T11 | S11 | inline | done | README.md — install, run, tests, architecture, data structures, contract |
 | T12 | S12 | inline | pending | optional |
+
+Test count went from 16 to 54. All 54 pass under
+`python -m unittest discover -s tests -t .`.
 
 ## Log
 
@@ -104,8 +107,39 @@ L4 (2026-10-18, decision): delivery strategy is a single branch with work-unit c
 PR-chaining guidance cannot apply because the project has no git remote, so there is nothing to chain
 PRs into. Recorded rather than skipped silently.
 
-L5 (2026-10-18, assumption): "like-threshold coherence" (S4) is resolved by applying the threshold
-when the bit is set, so the profile bitset means "items this user likes", which is what the UI label
-"gustos parecidos" already claims. The three seeded rating datasets are all >= 4.0, so the demo output
-is unchanged by this policy. If the user prefers binary-Jaccard-over-anything-rated instead, S4 is the
-spec to rewrite and T3 is the task to reopen.
+L5 (2026-10-18, assumption): "like-threshold coherence" (S4) is resolved by computing similarity over
+the LIKED SUBSET of each profile, derived by filtering the matrix value, while the bitset keeps meaning
+"items rated". The first plan (only set the bit when rating >= threshold) was rejected during design
+because it would have dropped low-rated movies from `get_user_ratings`, and therefore from the "Mis
+Calificaciones" tab, while their rating badge still rendered. The chosen fix changes no stored
+semantics. All three seeded datasets rate >= 4.0, so the demo is unaffected (verified by differential
+check, L7).
+
+L6 (2026-10-18, evidence, T2+T3): RED observed before each fix — 3 failures reading `2.5 != 5.0`, then
+3 failures including `AttributeError` for the not-yet-existing `like_threshold` kwarg. GREEN 18/18 then
+21/21. Differential check against `03cc870` in a `mktemp -d` scratch copy: Jaccard values and candidate
+counts identical for all five seeded profiles; only scores moved from the diluted 0.57-1.67 band onto
+the 1-5 rating scale (e.g. Ana 1.666667 -> 5.0), and ranking order changed accordingly. That order
+change is the intended consequence of fixing S3.
+
+L7 (2026-10-18, evidence, T4+T5): RED 7 errors (`no attribute 'remove'`) + 2 failures, then 9 errors
+(`unexpected keyword argument 'profiles'`). GREEN 32/32 then 41/41. Second differential check covering
+similarities, candidate counts, rated title lists and their order: byte-identical to the baseline. The
+first run of that check failed for a self-inflicted reason — the script called `rated_count()`, which
+only exists after T5 — so it was rewritten to use only the baseline API. Recorded because a
+differential check that errors out proves nothing.
+
+L8 (2026-10-18, evidence, T6+T7): RED 6 failures all "ValueError not raised", then 1 import error.
+GREEN 50/50 then 54/54. A layered smoke test confirmed the real UI paths end to end: imports resolve,
+`CatalogView` constructs against a live service, `rate`/`remove_rating` round-trip correctly, and
+rating 9.0, movie 999 and user 999 each raise `ValueError`.
+
+L9 (2026-10-18, note): T8 required no separate commit. S8's cases — real deletion, zero rating, invalid
+rating, invalid ids, isolated user, normalisation with two or more neighbours — were each written as
+the RED test of the task that fixed them, which is the point of the test-first policy. Counting them
+as a separate task would have been ceremony.
+
+L10 (2026-10-18, open): the "UI converts int/float without error handling" half of the user's point 2
+and point 8 remains unaddressed BY DESIGN, because all 22 conversions live in the five views blocked
+by T10. If T10 resolves to "rewire", those call sites need error handling; if it resolves to "delete",
+the concern disappears with them. Both are recorded, neither is silently dropped.
