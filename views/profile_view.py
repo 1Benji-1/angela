@@ -13,10 +13,18 @@ from views.theme import FONT_MONO
 class ProfileView:
     """Netflix-style profile picker screen ('¿Quién está viendo?')."""
 
-    def __init__(self, on_select_profile, on_toggle_theme=None, dark_mode: bool = True):
+    def __init__(
+        self,
+        on_select_profile,
+        on_toggle_theme=None,
+        dark_mode: bool = True,
+        profiles=None,
+    ):
         self.on_select_profile = on_select_profile
         self.on_toggle_theme = on_toggle_theme
         self.dark_mode = dark_mode
+        # The service owns the profiles; the module constant is only a fallback.
+        self.profiles = list(PROFILES if profiles is None else profiles)
 
     def set_theme(self, dark_mode: bool):
         self.dark_mode = dark_mode
@@ -62,7 +70,7 @@ class ProfileView:
         )
 
     def build(self) -> ft.Control:
-        profile_cards = [self._build_profile_card(p) for p in PROFILES]
+        profile_cards = [self._build_profile_card(p) for p in self.profiles]
         title_color = "#FFFFFF" if self.dark_mode else "#111827"
 
         theme_btn = DEx_OutlinedButton(

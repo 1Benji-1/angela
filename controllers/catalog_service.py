@@ -22,15 +22,47 @@ PROFILES: list[Profile] = [
 
 
 class CatalogService:
-    """Manages profiles, movies catalog, SparseMatrix, and BitSet user profiles."""
+    """Manages profiles, movies catalog, SparseMatrix, and BitSet user profiles.
 
-    def __init__(self):
-        self.profiles = PROFILES
-        self.movies = CATALOG
+    The matrix and the recommender are POSITIONAL: a row is a slot in
+    ``profiles`` and a column is a slot in ``movies``. Public methods speak in
+    ``Profile.id`` and ``Movie.id``, and every crossing goes through ``_row``
+    and ``_col``, so nothing depends on an id happening to equal its index.
+    """
+
+    def __init__(self, profiles=None, movies=None, initial_ratings=None):
+        self.profiles = list(PROFILES if profiles is None else profiles)
+        self.movies = list(CATALOG if movies is None else movies)
+
+        self._profile_row = {profile.id: row for row, profile in enumerate(self.profiles)}
+        self._movie_col = {movie.id: col for col, movie in enumerate(self.movies)}
+
         self.matrix = SparseMatrix(n_rows=len(self.profiles), n_cols=len(self.movies))
-        self.bitsets: dict[int, BitSet] = {p.id: BitSet() for p in self.profiles}
+        # Keyed by matrix row, matching the positional matrix and recommender.
+        self.bitsets: dict[int, BitSet] = {
+            row: BitSet() for row in range(len(self.profiles))
+        }
         self.recommender = Recommender(self.matrix, self.bitsets)
-        self._seed_initial_ratings()
+
+        if initial_ratings is None:
+            self._seed_initial_ratings()
+        else:
+            for user_id, movie_id, rating in initial_ratings:
+                self.rate(user_id, movie_id, rating)
+
+    def _row(self, user_id: int) -> int:
+        """Translates a Profile.id into its matrix row. Never assume id == index."""
+        row = self._profile_row.get(user_id)
+        if row is None:
+            raise ValueError(f"user_id desconocido: {user_id!r}")
+        return row
+
+    def _col(self, movie_id: int) -> int:
+        """Translates a Movie.id into its matrix column. Never assume id == index."""
+        col = self._movie_col.get(movie_id)
+        if col is None:
+            raise ValueError(f"movie_id desconocido: {movie_id!r}")
+        return col
 
     def _seed_initial_ratings(self):
         """Pre-seeds ratings so recommendations and Jaccard similarity work immediately."""
@@ -66,25 +98,32 @@ class CatalogService:
 
     def rate(self, user_id: int, movie_id: int, rating: float) -> None:
         """Sets rating in SparseMatrix and sets bit in user's BitSet."""
-        self.matrix.set(user_id, movie_id, rating)
-        self.bitsets[user_id].add(movie_id)
+        row = self._row(user_id)
+        col = self._col(movie_id)
+        self.matrix.set(row, col, rating)
+        self.bitsets[row].add(col)
 
     def remove_rating(self, user_id: int, movie_id: int) -> None:
         """Clears bit from user BitSet and frees the stored cell."""
-        self.bitsets[user_id].remove(movie_id)
-        self.matrix.remove(user_id, movie_id)
+        row = self._row(user_id)
+        col = self._col(movie_id)
+        self.bitsets[row].remove(col)
+        self.matrix.remove(row, col)
 
     def get_rating(self, user_id: int, movie_id: int) -> float:
-        return self.matrix.get(user_id, movie_id, default=0.0)
+        return self.matrix.get(self._row(user_id), self._col(movie_id), default=0.0)
+
+    def rated_count(self, user_id: int) -> int:
+        """Number of movies this user has rated."""
+        return self.bitsets[self._row(user_id)].count()
 
     def get_user_ratings(self, user_id: int) -> list[tuple[Movie, float]]:
         """Returns all movies rated by user_id."""
-        b = self.bitsets[user_id]
+        row = self._row(user_id)
         results = []
-        for movie_id in b:
-            if movie_id < len(self.movies):
-                score = self.get_rating(user_id, movie_id)
-                results.append((self.movies[movie_id], score))
+        for col in self.bitsets[row]:
+            score = self.matrix.get(row, col, default=0.0)
+            results.append((self.movies[col], score))
         return results
 
     def get_recommendations(
@@ -93,19 +132,20 @@ class CatalogService:
         k: int = 5,
     ) -> tuple[list[tuple[Movie, float, str]], list[tuple[str, float]], int]:
         """Collaborative filtering using the Recommender model."""
-        raw_recs, similars, cand_count = self.recommender.recommend(user_id, k=k)
+        row = self._row(user_id)
+        raw_recs, similars, cand_count = self.recommender.recommend(row, k=k)
 
-        # Map similar user ids to Profile names
-        sim_names = [(self.profiles[u_id].name, sim) for u_id, sim in similars if u_id < len(self.profiles)]
+        # The recommender works in matrix slots; translate back to the domain.
+        # Map similar user rows to Profile names
+        sim_names = [(self.profiles[sim_row].name, sim) for sim_row, sim in similars]
 
         # Map recommended items to Movies and build user-friendly reasons
         results = []
-        for item_id, score, source_id in raw_recs:
-            if item_id < len(self.movies) and source_id < len(self.profiles):
-                source_name = self.profiles[source_id].name
-                # Find similarity score
-                source_sim = next((sim for u_id, sim in similars if u_id == source_id), 0.0)
-                reason = f"Le gustó a {source_name} ({source_sim * 100:.0f}% de gustos parecidos)"
-                results.append((self.movies[item_id], score, reason))
+        for col, score, source_row in raw_recs:
+            source_name = self.profiles[source_row].name
+            # Find similarity score
+            source_sim = next((sim for sim_row, sim in similars if sim_row == source_row), 0.0)
+            reason = f"Le gustó a {source_name} ({source_sim * 100:.0f}% de gustos parecidos)"
+            results.append((self.movies[col], score, reason))
 
         return results, sim_names, cand_count

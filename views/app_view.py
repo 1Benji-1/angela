@@ -20,6 +20,7 @@ class AppView:
             on_select_profile=self._select_profile,
             on_toggle_theme=self._toggle_theme,
             dark_mode=self.dark_mode,
+            profiles=self.service.profiles,
         )
         self.catalog_view: CatalogView | None = None
 

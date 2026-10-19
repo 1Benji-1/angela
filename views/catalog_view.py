@@ -317,7 +317,7 @@ class CatalogView:
                 ],
             )
         else:  # 'ratings'
-            rated_count = self.service.bitsets[self.current_profile.id].count()
+            rated_count = self.service.rated_count(self.current_profile.id)
             self.section_body.content = DEx_Column(
                 spacing=16,
                 controls=[
