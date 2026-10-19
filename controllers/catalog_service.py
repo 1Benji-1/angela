@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from models.sparse_matrix import SparseMatrix
 from models.bitset import BitSet
 from models.movie import Movie, CATALOG
-from models.recommender import Recommender
+from models.recommender import LIKE_THRESHOLD, Recommender
 
 
 @dataclass
@@ -146,10 +146,17 @@ class CatalogService:
         self,
         user_id: int,
         k: int = 5,
+        like_threshold: float = LIKE_THRESHOLD,
     ) -> tuple[list[tuple[Movie, float, str]], list[tuple[str, float]], int]:
-        """Collaborative filtering using the Recommender model."""
+        """Collaborative filtering using the Recommender model.
+
+        ``like_threshold`` is the taste policy shared by similarity and
+        candidate filtering; it is a named default rather than a hidden one.
+        """
         row = self._row(user_id)
-        raw_recs, similars, cand_count = self.recommender.recommend(row, k=k)
+        raw_recs, similars, cand_count = self.recommender.recommend(
+            row, k=k, like_threshold=like_threshold
+        )
 
         # The recommender works in matrix slots; translate back to the domain.
         # Map similar user rows to Profile names

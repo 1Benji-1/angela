@@ -1,6 +1,11 @@
 import unittest
 
-from controllers.catalog_service import CatalogService, Profile, PROFILES
+from controllers.catalog_service import (
+    PROFILES,
+    LIKE_THRESHOLD,
+    CatalogService,
+    Profile,
+)
 from models.movie import CATALOG, GENRE_DRAMA, Movie
 
 
@@ -210,6 +215,61 @@ class TestRatingValidation(unittest.TestCase):
         seeded = CatalogService()
         self.assertEqual(seeded.rated_count(0), 4)
         self.assertAlmostEqual(seeded.get_rating(0, 0), 5.0, places=4)
+
+
+class TestLikeThresholdExposure(unittest.TestCase):
+    """The taste threshold is a named constant, overridable per call."""
+
+    def setUp(self):
+        self.service = CatalogService(
+            profiles=[
+                Profile(10, "Ana", "#E50914"),
+                Profile(42, "Luis", "#2F6FEB"),
+            ],
+            movies=[
+                Movie(100, "Alpha", GENRE_DRAMA, 2000, "La primera."),
+                Movie(7, "Beta", GENRE_DRAMA, 2001, "La segunda."),
+            ],
+            initial_ratings=[
+                (10, 100, 4.0),
+                (42, 100, 4.0),
+                (42, 7, 4.5),
+            ],
+        )
+
+    def test_threshold_is_one_named_constant(self):
+        from models.recommender import LIKE_THRESHOLD as model_threshold
+
+        self.assertEqual(LIKE_THRESHOLD, 3.5)
+        self.assertIs(model_threshold, LIKE_THRESHOLD)
+
+    def test_default_threshold_produces_a_recommendation(self):
+        recommendations, similars, candidates = self.service.get_recommendations(10, k=5)
+
+        self.assertEqual([movie.title for movie, _, _ in recommendations], ["Beta"])
+        self.assertAlmostEqual(recommendations[0][1], 4.5, places=4)
+        self.assertEqual([name for name, _ in similars], ["Luis"])
+        self.assertEqual(candidates, 1)
+
+    def test_raising_the_threshold_per_call_drops_mid_rated_items(self):
+        recommendations, similars, candidates = self.service.get_recommendations(
+            10, k=5, like_threshold=4.5
+        )
+
+        self.assertEqual(recommendations, [])
+        self.assertEqual(similars, [])
+        self.assertEqual(candidates, 0)
+
+    def test_threshold_reaches_the_similarity_calculation(self):
+        default_similars = self.service.recommender.get_similar_users(
+            self.service._row(10)
+        )
+        strict_similars = self.service.recommender.get_similar_users(
+            self.service._row(10), like_threshold=4.5
+        )
+
+        self.assertEqual(len(default_similars), 1)
+        self.assertEqual(strict_similars, [])
 
 
 if __name__ == "__main__":
