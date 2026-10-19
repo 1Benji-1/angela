@@ -70,9 +70,9 @@ class CatalogService:
         self.bitsets[user_id].add(movie_id)
 
     def remove_rating(self, user_id: int, movie_id: int) -> None:
-        """Clears bit from user BitSet."""
+        """Clears bit from user BitSet and frees the stored cell."""
         self.bitsets[user_id].remove(movie_id)
-        self.matrix.set(user_id, movie_id, 0.0)
+        self.matrix.remove(user_id, movie_id)
 
     def get_rating(self, user_id: int, movie_id: int) -> float:
         return self.matrix.get(user_id, movie_id, default=0.0)

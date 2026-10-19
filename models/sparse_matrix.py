@@ -77,6 +77,77 @@ class SparseMatrix:
 
         self._size += 1
 
+    def remove(self, row, col):
+        """Unlinks a cell and returns True if it existed, False otherwise.
+
+        The node is removed from BOTH the row list and the column list so the
+        orthogonal structure stays consistent. A header left with no cells is
+        dropped, so the index does not accumulate dead entries.
+        """
+        if not (0 <= row < self.n_rows and 0 <= col < self.n_cols):
+            raise IndexError("Índice fuera de rango")
+
+        row_header, _ = self._find_header(self._rows, row, False)
+        if row_header is None:
+            return False
+        col_header, _ = self._find_header(self._cols, col, False)
+        if col_header is None:
+            return False
+
+        # 1) Locate and unlink the node inside the row list.
+        prev = None
+        cur = row_header.first
+        while cur and cur.col < col:
+            prev = cur
+            cur = cur.right
+        if cur is None or cur.col != col:
+            return False
+        node = cur
+        if prev:
+            prev.right = node.right
+        else:
+            row_header.first = node.right
+
+        # 2) Unlink the same node from the column list. set() links every node
+        # into both lists, so the node is guaranteed to be found here.
+        prev = None
+        cur = col_header.first
+        while cur and cur.row < row:
+            prev = cur
+            cur = cur.down
+        if prev:
+            prev.down = node.down
+        else:
+            col_header.first = node.down
+
+        node.right = None
+        node.down = None
+        self._size -= 1
+
+        # 3) Drop headers that are now empty.
+        if row_header.first is None:
+            self._rows = self._drop_header(self._rows, row)
+        if col_header.first is None:
+            self._cols = self._drop_header(self._cols, col)
+
+        return True
+
+    @staticmethod
+    def _drop_header(head, index):
+        """Removes the header for index from the ordered chain and returns the new head."""
+        prev = None
+        cur = head
+        while cur and cur.index < index:
+            prev = cur
+            cur = cur.next
+        if cur and cur.index == index:
+            if prev:
+                prev.next = cur.next
+            else:
+                head = cur.next
+            cur.next = None
+        return head
+
     def get(self, row, col, default=0):
         header, _ = self._find_header(self._rows, row, False)
         if header is None:
