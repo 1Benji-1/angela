@@ -125,5 +125,59 @@ class TestRecommender(unittest.TestCase):
         self.assertGreaterEqual(three, one)
 
 
+    def test_disliked_item_is_not_shared_taste(self):
+        """The same item rated 5.0 and 1.0 is disagreement, not overlap."""
+        matrix = SparseMatrix(n_rows=2, n_cols=3)
+        bitsets = {user_id: BitSet() for user_id in range(2)}
+
+        matrix.set(0, 0, 5.0)
+        bitsets[0].add(0)
+        matrix.set(1, 0, 1.0)
+        bitsets[1].add(0)
+
+        recommender = Recommender(matrix, bitsets)
+        self.assertEqual(recommender.get_similar_users(0), [])
+
+    def test_low_ratings_are_excluded_from_similarity(self):
+        """Only items at or above the like threshold build the taste profile."""
+        matrix = SparseMatrix(n_rows=2, n_cols=4)
+        bitsets = {user_id: BitSet() for user_id in range(2)}
+
+        for item_id in (0, 1):
+            matrix.set(0, item_id, 5.0)
+            bitsets[0].add(item_id)
+
+        for item_id in (0, 1, 2):
+            matrix.set(1, item_id, 5.0)
+            bitsets[1].add(item_id)
+        # Same user also disliked item 3; it must not dilute the shared taste.
+        matrix.set(1, 3, 1.0)
+        bitsets[1].add(3)
+
+        recommender = Recommender(matrix, bitsets)
+        similars = recommender.get_similar_users(0)
+        self.assertEqual(len(similars), 1)
+        self.assertEqual(similars[0][0], 1)
+        # {0, 1} vs {0, 1, 2} => 2 / 3, not 2 / 4.
+        self.assertAlmostEqual(similars[0][1], 2.0 / 3.0, places=4)
+
+    def test_like_threshold_is_overridable(self):
+        """Raising the threshold must drop a mid-rated item from the profile."""
+        matrix = SparseMatrix(n_rows=2, n_cols=3)
+        bitsets = {user_id: BitSet() for user_id in range(2)}
+
+        matrix.set(0, 0, 4.0)
+        bitsets[0].add(0)
+        matrix.set(1, 0, 4.0)
+        bitsets[1].add(0)
+
+        recommender = Recommender(matrix, bitsets)
+        self.assertEqual(len(recommender.get_similar_users(0)), 1)
+        self.assertEqual(
+            recommender.get_similar_users(0, like_threshold=4.5),
+            [],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
