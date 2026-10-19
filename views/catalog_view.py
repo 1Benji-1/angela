@@ -8,6 +8,7 @@ from dex_framework import (
     DEx_OutlinedButton,
 )
 from models.movie import Movie, GENRE_MAP
+from models.metrics import Metrics
 from controllers.catalog_service import CatalogService, Profile
 from views.theme import safe_update, FONT_MONO
 
@@ -380,6 +381,77 @@ class CatalogView:
 
         self._render_active_section()
 
+    def _matrix_metrics(self) -> tuple[list[tuple[str, str]], str]:
+        """Occupancy and dense-vs-sparse memory for the live matrix.
+
+        Dense is what the same data would cost in a plain 2D array. The saving
+        is sign-aware, so when the sparse layout costs more than the dense one
+        the caption says so instead of the number being clamped to zero.
+        """
+        matrix = self.service.matrix
+        rows, cols = matrix.n_rows, matrix.n_cols
+        occupied = matrix.size()
+
+        dense = Metrics.memory_dense_bytes(rows, cols)
+        sparse = Metrics.memory_sparse_bytes(occupied, rows, cols)
+        saving = Metrics.memory_savings_percentage(dense, sparse)
+
+        facts = [
+            ("Ocupación", f"{Metrics.calculate_sparsity(occupied, rows, cols):.1f} %"),
+            ("Densa", f"{dense} B"),
+            ("Dispersa", f"{sparse} B"),
+            ("Ahorro", f"{saving:+.1f} %"),
+        ]
+        caption = (
+            "El nodo pesa más que el arreglo denso a esta ocupación."
+            if saving <= 0
+            else "El nodo pesa menos que el arreglo denso."
+        )
+        return facts, caption
+
+    def _build_metrics_block(self) -> DEx_Container:
+        """Read-only readout of the sparse matrix footprint, at the foot of the rail."""
+        text_muted_color = "#9CA3AF" if self.dark_mode else "#4B5563"
+        text_color = "#FFFFFF" if self.dark_mode else "#111827"
+        border_color = "#374151" if self.dark_mode else "#E5E7EB"
+
+        facts, caption = self._matrix_metrics()
+
+        return DEx_Container(
+            padding=ft.padding.symmetric(horizontal=10, vertical=10),
+            border_radius=8,
+            border=ft.Border.all(1, border_color),
+            content=DEx_Column(
+                spacing=6,
+                controls=[
+                    DEx_Text(
+                        "MATRIZ DISPERSA",
+                        size=10,
+                        weight=ft.FontWeight.BOLD,
+                        color=text_muted_color,
+                        font_family=FONT_MONO,
+                    ),
+                    *[
+                        DEx_Row(
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            controls=[
+                                DEx_Text(label, size=10, color=text_muted_color),
+                                DEx_Text(
+                                    value,
+                                    size=10,
+                                    weight=ft.FontWeight.BOLD,
+                                    color=text_color,
+                                    font_family=FONT_MONO,
+                                ),
+                            ],
+                        )
+                        for label, value in facts
+                    ],
+                    DEx_Text(caption, size=9, color=text_muted_color),
+                ],
+            ),
+        )
+
     def _build_sidebar(self) -> DEx_Container:
         """Left navigation rail: brand, the three sections, theme and profile.
 
@@ -438,6 +510,8 @@ class CatalogView:
                             ],
                         ),
                     ),
+                    # Sparse matrix footprint, at the foot of the rail
+                    self._build_metrics_block(),
                 ],
             ),
         )

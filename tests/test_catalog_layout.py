@@ -87,6 +87,30 @@ class TestCatalogViewShell(unittest.TestCase):
         rail_labels = [text.value for text in self._flatten_text(rail)]
         self.assertIn(self.profile.name, rail_labels)
 
+    def test_rail_reports_the_sparse_matrix_metrics(self):
+        rail = self.view.build().controls[0]
+        labels = [text.value for text in self._flatten_text(rail)]
+
+        # 5 profiles x 15 movies with 20 rated cells, hand-computed:
+        #   occupancy 20 / 75            = 26.7%
+        #   dense    5 * 15 * 8          = 600 B
+        #   sparse   (5 + 15) * 24 + 20 * 32 = 480 + 640 = 1120 B
+        #   saving   (600 - 1120) / 600  = -86.7%
+        self.assertIn("Ocupación", labels)
+        self.assertIn("26.7 %", labels)
+        self.assertIn("600 B", labels)
+        self.assertIn("1120 B", labels)
+        self.assertIn("-86.7 %", labels)
+
+    def test_rail_explains_a_negative_saving_instead_of_burying_it(self):
+        rail = self.view.build().controls[0]
+        labels = [text.value for text in self._flatten_text(rail)]
+
+        self.assertTrue(
+            any("nodo" in (value or "").lower() for value in labels),
+            "a loss must be explained, not just printed",
+        )
+
     def test_each_section_button_switches_the_active_section(self):
         self.view.build()
 
