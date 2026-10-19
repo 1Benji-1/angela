@@ -37,8 +37,11 @@ class CatalogView:
         self.container_my_ratings = DEx_Row(wrap=True, spacing=14, run_spacing=14)
         self.container_catalog = DEx_Row(wrap=True, spacing=14, run_spacing=14)
 
-        # Section nav row and body
-        self.nav_tabs_row = DEx_Row(spacing=8)
+        # Section nav rail (vertical) and body
+        self.nav_tabs_column = DEx_Column(
+            spacing=6,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
         self.section_body = DEx_Container(expand=True)
 
         # Theme toggle button
@@ -231,9 +234,11 @@ class CatalogView:
         safe_update(self.section_body)
 
     def _update_tab_buttons(self):
+        # Rail labels stay short so they fit the 232px sidebar; the section
+        # headers spell the full name out.
         tabs = [
             ("catalog", "🎬 Catálogo General"),
-            ("recommendations", "✨ Para ti (Recomendaciones)"),
+            ("recommendations", "✨ Para ti"),
             ("ratings", "⭐ Mis Calificaciones"),
         ]
         buttons = []
@@ -259,8 +264,8 @@ class CatalogView:
                         on_click=lambda e, t=tab_id: self._switch_tab(t),
                     )
                 )
-        self.nav_tabs_row.controls = buttons
-        safe_update(self.nav_tabs_row)
+        self.nav_tabs_column.controls = buttons
+        safe_update(self.nav_tabs_column)
 
     def _render_active_section(self):
         text_title_color = "#FFFFFF" if self.dark_mode else "#111827"
@@ -375,71 +380,84 @@ class CatalogView:
 
         self._render_active_section()
 
-    def build(self) -> ft.Control:
+    def _build_sidebar(self) -> DEx_Container:
+        """Left navigation rail: brand, the three sections, theme and profile.
+
+        The rail is a plain top-aligned stack. Pinning the theme toggle and the
+        profile switcher to the bottom was tried with a trailing expand spacer,
+        but the page scrolls (``page.scroll = AUTO``), so the row has no bounded
+        height for that spacer to distribute and it collapses to nothing.
+        """
+        text_muted_color = "#9CA3AF" if self.dark_mode else "#4B5563"
         profile_badge_bg = "#1F2937" if self.dark_mode else "#E5E7EB"
         profile_badge_text = "#FFFFFF" if self.dark_mode else "#111827"
-        text_muted_color = "#9CA3AF" if self.dark_mode else "#4B5563"
-        divider_color = "#374151" if self.dark_mode else "#E5E7EB"
 
-        # Header bar
-        header = DEx_Row(
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            controls=[
-                DEx_Row(
-                    spacing=12,
-                    controls=[
-                        DEx_Text(
-                            "STREAM",
-                            size=22,
-                            weight=ft.FontWeight.W_900,
-                            color="#E50914",
-                            font_family=FONT_MONO,
-                        ),
-                        DEx_Text("Plataforma de Películas", size=12, color=text_muted_color),
-                    ],
-                ),
-                DEx_Row(
-                    spacing=12,
-                    controls=[
-                        # Dark / Light theme toggle button
-                        self.theme_btn,
-                        # Profile switcher badge
-                        DEx_Container(
-                            padding=ft.padding.symmetric(horizontal=10, vertical=4),
-                            border_radius=20,
-                            bgcolor=profile_badge_bg,
-                            ink=True,
-                            on_click=lambda e: self.on_switch_profile() if self.on_switch_profile else None,
-                            content=DEx_Row(
-                                spacing=8,
-                                controls=[
-                                    DEx_Container(
-                                        width=22,
-                                        height=22,
-                                        border_radius=11,
-                                        bgcolor=self.current_profile.color,
-                                        alignment=ft.Alignment.CENTER,
-                                        content=DEx_Text(self.current_profile.name[0], size=11, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
-                                    ),
-                                    DEx_Text(self.current_profile.name, size=13, weight=ft.FontWeight.W_600, color=profile_badge_text),
-                                    DEx_Text("⇄", size=12, color=text_muted_color),
-                                ],
+        return DEx_Container(
+            width=232,
+            padding=ft.padding.only(right=28),
+            content=DEx_Column(
+                spacing=28,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=[
+                    DEx_Column(
+                        spacing=2,
+                        controls=[
+                            DEx_Text(
+                                "STREAM",
+                                size=24,
+                                weight=ft.FontWeight.W_900,
+                                color="#E50914",
+                                font_family=FONT_MONO,
                             ),
+                            DEx_Text("Plataforma de Películas", size=11, color=text_muted_color),
+                        ],
+                    ),
+                    self.nav_tabs_column,
+                    # Dark / Light theme toggle button
+                    self.theme_btn,
+                    # Profile switcher badge
+                    DEx_Container(
+                        padding=ft.padding.symmetric(horizontal=10, vertical=8),
+                        border_radius=20,
+                        bgcolor=profile_badge_bg,
+                        ink=True,
+                        on_click=lambda e: self.on_switch_profile() if self.on_switch_profile else None,
+                        content=DEx_Row(
+                            spacing=8,
+                            controls=[
+                                DEx_Container(
+                                    width=22,
+                                    height=22,
+                                    border_radius=11,
+                                    bgcolor=self.current_profile.color,
+                                    alignment=ft.Alignment.CENTER,
+                                    content=DEx_Text(self.current_profile.name[0], size=11, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                                ),
+                                DEx_Text(self.current_profile.name, size=13, weight=ft.FontWeight.W_600, color=profile_badge_text),
+                                DEx_Text("⇄", size=12, color=text_muted_color),
+                            ],
                         ),
-                    ],
-                ),
-            ],
+                    ),
+                ],
+            ),
         )
+
+    def build(self) -> ft.Control:
+        divider_color = "#374151" if self.dark_mode else "#E5E7EB"
 
         self._update_tab_buttons()
         self.refresh()
 
-        return DEx_Column(
-            spacing=20,
+        return DEx_Row(
+            spacing=0,
+            vertical_alignment=ft.CrossAxisAlignment.START,
             controls=[
-                header,
-                self.nav_tabs_row,
-                ft.Divider(height=1, color=divider_color),
-                self.section_body,
+                self._build_sidebar(),
+                DEx_Container(
+                    expand=True,
+                    padding=ft.padding.only(left=28),
+                    border=ft.Border(left=ft.BorderSide(1, divider_color)),
+                    content=self.section_body,
+                ),
             ],
         )
