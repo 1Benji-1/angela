@@ -140,10 +140,18 @@ contradijeran.
 - `remove_rating()` libera la celda de verdad: no deja una celda en cero, por
   lo que `size()` y las métricas de ocupación no cuentan calificaciones borradas.
 
-## Estado del código
+## Pendientes conocidos
 
-Cinco vistas (`data_view`, `ratings_view`, `sparse_matrix_view`, `bitset_view`,
-`recommendations_view`) siguen exportadas en `views/__init__.py` pero ya no se
-usan: `CatalogView` las reemplazó. Están pendientes de eliminación o de
-reconexión según lo que exija la entrega. Mientras existan, conviene no
-tomarlas como referencia de la arquitectura vigente.
+Cinco vistas de una versión anterior (`data_view`, `ratings_view`,
+`sparse_matrix_view`, `bitset_view`, `recommendations_view`) ya fueron
+eliminadas: `CatalogView` las había reemplazado y no las importaba nadie.
+
+Queda código sin consumidores, conservado a propósito:
+
+- `models/metrics.py` — cálculo de dispersión, memoria densa vs. dispersa y
+  ahorro. No lo usa ninguna vista hoy; es la base para volver a mostrar el
+  panel de memoria.
+- `views/theme.py` — las constantes de paleta y las factorías
+  `create_technical_card` / `create_status_badge`. `CatalogView` escribe sus
+  colores como literales en lugar de consumir la paleta, así que hoy están sin
+  usar. Unificarlos es un refactor de UI, no una corrección.

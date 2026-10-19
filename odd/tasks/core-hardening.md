@@ -55,11 +55,16 @@ S8 — Tests cover: real deletion, zero/invalid ratings, invalid ids, isolated u
 with two or more neighbours. Verbatim trigger: "faltan tests para eliminacion, rating cero, entradas
 invalidas, usuarios aislados y normalizacion."
 
-S9 — BLOCKED on user decision. Verbatim trigger: "datos de perfiles/catalogo estan hardcodeados." and
-the orphan `data/ratings.csv`. Resolution depends on whether the legacy views are required.
+S9 — RESOLVED (L14). Verbatim trigger: "datos de perfiles/catalogo estan hardcodeados." Decision: the
+legacy views were not required, so nothing would ever read `data/ratings.csv`. It duplicated
+`_seed_initial_ratings` verbatim across 20 rows and was read by no code path, so it was deleted.
+`PROFILES` and `CATALOG` stay module constants on purpose: they are a curated demo dataset.
+`CatalogService` now accepts injection for any other dataset, which is the part that actually made the
+hardcoding a problem. Reopen if the assignment requires CSV import.
 
-S10 — BLOCKED on user decision. The five legacy views are exported in `views/__init__.py` but imported
-nowhere. Delete (1,143 LOC) or rewire — cannot be both, and only the user knows the assignment.
+S10 — RESOLVED (L14). The five legacy views were deleted (1,143 LOC): rewire was rejected because
+nothing in the live app referenced them. Acceptance: the modules are no longer importable, `views/`
+no longer advertises them, and the live views still construct.
 
 S11 — README with install, run, architecture, and data structures. Verbatim: "no existe README con
 instalacion, ejecucion, arquitectura y estructuras de datos."
@@ -83,17 +88,17 @@ one row unreachable through `_profile_row`. Acceptance: `CatalogService` raises 
 | T6 | S5 | inline | done | `8bf2322` — RED 6 fails (ValueError not raised) -> GREEN 50/50 |
 | T7 | S7 | inline | done | `c8b47d1` — RED 1 import error -> GREEN 54/54 |
 | T8 | S8 | inline | done | satisfied by the tests added in T2-T7; no separate commit |
-| T9 | S9 | blocked | blocked | needs user decision |
-| T10 | S10 | blocked | blocked | needs user decision |
+| T9 | S9 | inline | done | orphan CSV deleted; catalogs stay curated constants, service is injectable |
+| T10 | S10 | inline | done | 5 legacy views deleted; 4 new import-surface tests |
 | T11 | S11 | inline | done | README.md — install, run, tests, architecture, data structures, contract |
 | T12 | S12 | inline | pending | optional |
 | T13 | S1 | inline | done | set(r,c,0) stores nothing; added during L11 verification |
 | T14 | S13 | inline | done | duplicate-id guard; added during L11 verification |
 | T15 | — | delegated | done | verifier's 31 probes committed as `tests/test_core_hardening_probes.py` |
 
-Test count went from 16 to 90: 16 baseline -> 54 after T1-T11 -> 90 after T13-T15. All 90 pass under
-`python -m unittest discover -s tests -t .`. The 31 verifier probes were RED at the baseline (the file
-import-errors on `LIKE_THRESHOLD`), so they are not vacuous.
+Test count went from 16 to 94: 16 baseline -> 54 after T1-T11 -> 90 after T13-T15 -> 94 after T9/T10.
+All 94 pass under `python -m unittest discover -s tests -t .`. The 31 verifier probes were RED at the
+baseline (the file import-errors on `LIKE_THRESHOLD`), so they are not vacuous.
 
 ## Log
 
@@ -196,3 +201,21 @@ L13 (2026-10-18, advisory accepted): writes of unknown ids now raise `ValueError
 returned a default (`get_rating(12345, 100)`: 0.0 -> ValueError). Unavoidable consequence of S6's
 explicit translation and documented in the README. Unreachable from the live UI, which only passes
 service-owned ids. Named so the change is not discovered later as a surprise.
+
+L14 (2026-10-18, user decision): asked whether the five legacy views were required by the assignment
+or were leftovers. User, verbatim: "las puedes eliminar nomas". Deleting them made `data/ratings.csv`
+unambiguous: with no `DataView` there is no CSV-import path, and the file was read by nothing, so it
+went too (recoverable from `03cc870` if needed).
+
+Test-first note for T9/T10: there is no meaningful runnable RED for a pure deletion. The proportionate
+substitute was a structural check — 4 tests in `tests/test_view_imports.py` asserting the modules are
+gone, the package no longer advertises them, the live exports survive, and the live views still
+construct. Two of them were RED before the deletion and GREEN after, so the change is pinned rather
+than merely asserted.
+
+Consequence measured, NOT acted on: once the views were gone, 17 of the 19 symbols in `views/theme.py`
+had zero consumers (7 uses of `safe_update` and 6 of `FONT_MONO` are the only live ones). The cause is
+that `CatalogView` writes its colours as inline literals instead of consuming the palette. Trimming the
+palette or wiring `CatalogView` to it are both design decisions with visible UI consequences, and
+neither was authorized, so both are recorded in the README under "Pendientes conocidos" instead of being
+taken silently. `models/metrics.py` was already dead before this change for the same reason.

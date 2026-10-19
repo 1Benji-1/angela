@@ -14,11 +14,6 @@ from views.theme import (
     create_status_badge,
     safe_update,
 )
-from views.data_view import DataView
-from views.ratings_view import RatingsView
-from views.sparse_matrix_view import SparseMatrixView
-from views.bitset_view import BitsetView
-from views.recommendations_view import RecommendationsView
 from views.profile_view import ProfileView
 from views.catalog_view import CatalogView
 from views.app_view import AppView
@@ -38,11 +33,6 @@ __all__ = [
     "create_technical_card",
     "create_status_badge",
     "safe_update",
-    "DataView",
-    "RatingsView",
-    "SparseMatrixView",
-    "BitsetView",
-    "RecommendationsView",
     "ProfileView",
     "CatalogView",
     "AppView",
