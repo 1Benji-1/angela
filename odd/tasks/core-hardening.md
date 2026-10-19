@@ -213,6 +213,27 @@ gone, the package no longer advertises them, the live exports survive, and the l
 construct. Two of them were RED before the deletion and GREEN after, so the change is pinned rather
 than merely asserted.
 
+Structural evidence for T9/T10 after the deletion (commit f79f4d9):
+- Zero residual references across every file type, not just `.py`. The five module names and the five
+  class names survive only in `tests/test_view_imports.py`, the README and this log, on purpose.
+- `data/` no longer exists; nothing ever read the CSV.
+- All 14 source modules import.
+- The composition root composes with a fake page: `AppView` builds a container, starts on
+  `profile_select`, moves to `catalog` on profile selection (overlay gets the detail dialog), toggles
+  theme (`dark_mode` flips, `bgcolor` follows) and returns to `profile_select`. `CatalogView` builds and
+  reports 4 rated movies. `main.main` is importable.
+This is a structural check, NOT an independent verification. The verifier ran on the pre-deletion state;
+the deletion itself was checked here with the commands above, so the verified state and the final state
+differ by exactly this one reviewed-by-evidence deletion.
+
+Risk line for f79f4d9: item 3 (removed exports from `views/__init__.py`) and item 1 (deleted
+`data/ratings.csv`) were both considered on their letter and both ruled out in substance, not by
+default: nothing consumes the removed exports (grep-proven across all file types) and the deletion was
+the user's explicit request, which item 3 excludes; the CSV was an unused verbatim duplicate of
+`_seed_initial_ratings`, recoverable with `git show 03cc870:data/ratings.csv`. Native assess over
+03cc870..f79f4d9 returned `medium` / `under_budget`, so no native review is due. Declared as
+`Risk: none` with the candidates named, rather than silently omitted.
+
 Consequence measured, NOT acted on: once the views were gone, 17 of the 19 symbols in `views/theme.py`
 had zero consumers (7 uses of `safe_update` and 6 of `FONT_MONO` are the only live ones). The cause is
 that `CatalogView` writes its colours as inline literals instead of consuming the palette. Trimming the
