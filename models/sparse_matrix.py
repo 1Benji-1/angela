@@ -44,6 +44,14 @@ class SparseMatrix:
     def set(self, row, col, value):
         if not (0 <= row < self.n_rows and 0 <= col < self.n_cols):
             raise IndexError("Índice fuera de rango")
+
+        # A sparse matrix does not store zeros, so writing the default value
+        # means "no value here". Storing a node anyway is what made size() and
+        # every occupancy-derived metric count cells that carry no value.
+        if value == 0:
+            self.remove(row, col)
+            return
+
         row_header, self._rows = self._find_header(self._rows, row, True)
         col_header, self._cols = self._find_header(self._cols, col, True)
 

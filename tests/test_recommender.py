@@ -104,8 +104,16 @@ class TestRecommender(unittest.TestCase):
         self.assertEqual(item_id, 2)
         self.assertAlmostEqual(score, 5.0, places=4)
 
-    def test_more_similar_neighbours_never_lower_the_score(self):
-        """Adding a corroborating neighbour must not push a score down."""
+    def test_corroborating_neighbours_hold_the_consensus_score(self):
+        """A neighbour who agrees must not dilute the score.
+
+        Note the limit of this invariant: it holds while the added neighbour
+        rates at or above the current score. A neighbour who rates BELOW it
+        legitimately pulls the weighted mean down toward the consensus, which
+        is correct behaviour for a mean and is pinned separately by
+        tests/test_core_hardening_probes.py::
+        TestWeightedMean.test_more_similar_lukewarm_neighbour_is_characterised.
+        """
         def build(neighbour_count):
             matrix = SparseMatrix(n_rows=1 + neighbour_count, n_cols=3)
             bitsets = {user_id: BitSet() for user_id in range(1 + neighbour_count)}

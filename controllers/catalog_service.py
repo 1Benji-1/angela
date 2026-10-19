@@ -42,6 +42,13 @@ class CatalogService:
         self._profile_row = {profile.id: row for row, profile in enumerate(self.profiles)}
         self._movie_col = {movie.id: col for col, movie in enumerate(self.movies)}
 
+        # A duplicated id would make one of the two rows unreachable through the
+        # maps, which is silent data loss rather than a visible error.
+        if len(self._profile_row) != len(self.profiles):
+            raise ValueError("profiles contiene ids duplicados")
+        if len(self._movie_col) != len(self.movies):
+            raise ValueError("movies contiene ids duplicados")
+
         self.matrix = SparseMatrix(n_rows=len(self.profiles), n_cols=len(self.movies))
         # Keyed by matrix row, matching the positional matrix and recommender.
         self.bitsets: dict[int, BitSet] = {

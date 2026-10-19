@@ -10,7 +10,10 @@ Delivery: single branch, sequential work-unit commits. No remote exists, so PR c
 S1 — `remove_rating` must actually free the cell. Verbatim trigger: "SparseMatrix.set(row,col,0.0) no
 elimina el nodo; remove_rating solo pone 0.0, por lo que size, sparsity y memoria quedan incorrectos."
 Acceptance: after any sequence of rate/remove_rating, `matrix.size()` equals the number of cells whose
-stored value differs from the default (0).
+stored value differs from the default (0); and the raw setter honours the same rule, so
+`SparseMatrix.set(r, c, 0)` stores no node and cannot create a default-valued cell. The second clause
+was added during L11 verification: the first fix covered only the removal path, leaving the user's
+literal trigger (`set(row, col, 0.0)`) reproducible on the raw matrix.
 
 S2 — `SparseMatrix.remove(row, col)` exists, unlinks the node from BOTH the row list and the column
 list, decrements `_size`, prunes a header that becomes empty, and returns whether a cell was removed.
@@ -20,8 +23,16 @@ cell is a no-op that returns False and leaves `_size` unchanged.
 S3 — The predicted score is the similarity-weighted mean: `Σ(rating × similarity) / Σ(similarity)`.
 Verbatim trigger: "Recommender recomienda con rating*similitud y divide por cantidad de usuarios, en
 vez de normalizar por suma de similitudes". Acceptance: two neighbours who both rate an item 5.0 with
-similarity 0.5 each produce a score of 5.0 (currently 2.5). Adding a more similar neighbour must never
-lower the score.
+similarity 0.5 each produce a score of 5.0 (currently 2.5), and the value matches a hand-computed
+`Σ(r·s)/Σs` for cases with differing similarities and ratings.
+
+CORRECTION (L11, independent verification): this spec originally also demanded that "adding a more
+similar neighbour must never lower the score". That clause was ARITHMETICALLY FALSE and is withdrawn.
+A weighted mean cannot satisfy it: target score 5.0 from a sim-0.4 neighbour plus a MORE similar
+sim-0.8 neighbour rating 3.8 yields 4.2. Pulling the mean toward a lukewarm consensus is correct
+behaviour, not a defect. The true invariant is that a neighbour rating AT OR ABOVE the current score
+never lowers it; the counterexample is pinned by
+`tests/test_core_hardening_probes.py::TestWeightedMean::test_more_similar_lukewarm_neighbour_is_characterised`.
 
 S4 — Similarity and candidate filtering use ONE taste policy. Verbatim context: "Jaccard solo usa
 peliculas calificadas y no considera el valor de la calificacion." Decision (assumption): a rating
@@ -55,6 +66,11 @@ instalacion, ejecucion, arquitectura y estructuras de datos."
 
 S12 — Optional, unscheduled: persistence, and refreshing only the visible tab.
 
+S13 — An injected catalog with duplicate ids must be rejected rather than silently collapsed. Added
+during L11: making the catalog injectable (S6) introduced a path where two profiles sharing an id leave
+one row unreachable through `_profile_row`. Acceptance: `CatalogService` raises `ValueError` when
+`profiles` or `movies` contain a repeated id.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Evidence |
@@ -71,9 +87,13 @@ S12 — Optional, unscheduled: persistence, and refreshing only the visible tab.
 | T10 | S10 | blocked | blocked | needs user decision |
 | T11 | S11 | inline | done | README.md — install, run, tests, architecture, data structures, contract |
 | T12 | S12 | inline | pending | optional |
+| T13 | S1 | inline | done | set(r,c,0) stores nothing; added during L11 verification |
+| T14 | S13 | inline | done | duplicate-id guard; added during L11 verification |
+| T15 | — | delegated | done | verifier's 31 probes committed as `tests/test_core_hardening_probes.py` |
 
-Test count went from 16 to 54. All 54 pass under
-`python -m unittest discover -s tests -t .`.
+Test count went from 16 to 90: 16 baseline -> 54 after T1-T11 -> 90 after T13-T15. All 90 pass under
+`python -m unittest discover -s tests -t .`. The 31 verifier probes were RED at the baseline (the file
+import-errors on `LIKE_THRESHOLD`), so they are not vacuous.
 
 ## Log
 
@@ -140,6 +160,39 @@ the RED test of the task that fixed them, which is the point of the test-first p
 as a separate task would have been ceremony.
 
 L10 (2026-10-18, open): the "UI converts int/float without error handling" half of the user's point 2
-and point 8 remains unaddressed BY DESIGN, because all 22 conversions live in the five views blocked
-by T10. If T10 resolves to "rewire", those call sites need error handling; if it resolves to "delete",
-the concern disappears with them. Both are recorded, neither is silently dropped.
+and point 8 remains unaddressed BY DESIGN, because 20 of the 21 conversions live in the five views
+blocked by T10 (the 21st is `catalog_view.py:131` `float(i)` over `range(1, 6)`, which cannot fail).
+If T10 resolves to "rewire", those call sites need error handling; if it resolves to "delete", the
+concern disappears with them. Both are recorded, neither is silently dropped.
+
+L11 (2026-10-18, verification): an independent verifier ran the whole feature against the baseline in a
+scratch copy. Result: NO BLOCKERS; S1-S8 and S11 PASS; S9/S10 not implemented by design. It reproduced
+54/54, and showed that against unmodified `03cc870` source exactly 15 of the 54 tests pass and all 15
+are pre-existing, so the 39 added/changed tests are genuinely RED. It confirmed the differential check
+independently: similarities, similarity names, candidate counts and each profile's rated title list
+and order are byte-identical; only scores/ranking moved. It wrote 31 additional probe tests covering
+mid-list unlink, header pruning at head/middle/tail, 300-op interleaved remove/set fuzz, and hand-
+computed `Σ(r·s)/Σs` values; those are committed as `tests/test_core_hardening_probes.py` (T15).
+
+L12 (2026-10-18, corrections — the verifier caught four of MY errors, all recorded rather than
+quietly edited):
+1. S3's monotonicity clause was arithmetically false. Withdrawn and corrected in place above; the
+   counterexample is now a committed test.
+2. S1 was only half-fixed. `set(r, c, 0.0)` still created a node, so the user's literal trigger was
+   reproducible on the raw matrix even though the service path was clean. Fixed in T13.
+3. The T5 and T6 commits are contaminated: L7 claims "GREEN 41/41" but the tree at `4ea919c` runs 50
+   tests with 6 failures, because T6's validation tests were staged into T5's commit. Root cause: the
+   T5 `git add -A`/commit and the T6 test-file edit were issued in the same batch, so the edit landed
+   before the commit captured the tree. The RED/GREEN sequence still holds (6x "ValueError not raised"
+   at `4ea919c` -> 50/50 at `8bf2322`), but the commit boundary is not the one the Log claimed.
+   Lesson: never batch a `git add -A` with an edit that belongs to the next work unit.
+4. Smaller factual errors in the Log: L6 said "3 failures including AttributeError" for T3, it was
+   TypeError; L7 said "RED 9 errors" for T5, the verifier observed 18; L10 said "all 22 conversions",
+   the real count is 21. None change a verdict, all were wrong as written.
+The Log is left readable end to end, with the wrong numbers visible here rather than rewritten, so the
+correction is auditable.
+
+L13 (2026-10-18, advisory accepted): writes of unknown ids now raise `ValueError` where the baseline
+returned a default (`get_rating(12345, 100)`: 0.0 -> ValueError). Unavoidable consequence of S6's
+explicit translation and documented in the README. Unreachable from the live UI, which only passes
+service-owned ids. Named so the change is not discovered later as a surprise.

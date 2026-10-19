@@ -59,6 +59,21 @@ class TestSparseMatrix(unittest.TestCase):
         self.assertEqual(self.matrix.size(), 3)
 
 
+    def test_setting_the_default_value_stores_nothing(self):
+        # A sparse matrix does not store zeros, so writing 0 stores no node.
+        self.matrix.set(1, 1, 0.0)
+        self.assertEqual(self.matrix.size(), 0)
+        self.assertEqual(self.matrix.get(1, 1), 0)
+
+    def test_setting_the_default_value_removes_an_existing_cell(self):
+        self.matrix.set(1, 1, 4.0)
+        self.assertEqual(self.matrix.size(), 1)
+
+        self.matrix.set(1, 1, 0.0)
+
+        self.assertEqual(self.matrix.size(), 0)
+        self.assertEqual(self.matrix.get(1, 1), 0)
+
     def test_remove_existing_cell(self):
         self.matrix.set(1, 2, 4.5)
         self.assertTrue(self.matrix.remove(1, 2))

@@ -147,6 +147,28 @@ class TestIdentityMapping(unittest.TestCase):
         self.assertIsNot(service.movies, CATALOG)
         self.assertNotIn(self.profiles[0], service.profiles)
 
+    def test_duplicate_profile_ids_are_rejected(self):
+        with self.assertRaises(ValueError):
+            CatalogService(
+                profiles=[
+                    Profile(10, "Ana", "#E50914"),
+                    Profile(10, "Luis", "#2F6FEB"),
+                ],
+                movies=[Movie(100, "Alpha", GENRE_DRAMA, 2000, "La primera.")],
+                initial_ratings=[],
+            )
+
+    def test_duplicate_movie_ids_are_rejected(self):
+        with self.assertRaises(ValueError):
+            CatalogService(
+                profiles=[Profile(10, "Ana", "#E50914")],
+                movies=[
+                    Movie(100, "Alpha", GENRE_DRAMA, 2000, "La primera."),
+                    Movie(100, "Beta", GENRE_DRAMA, 2001, "La segunda."),
+                ],
+                initial_ratings=[],
+            )
+
     def test_two_services_do_not_share_lists(self):
         first = CatalogService()
         second = CatalogService()
