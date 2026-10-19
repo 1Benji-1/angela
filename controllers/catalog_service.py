@@ -12,6 +12,11 @@ class Profile:
     color: str
 
 
+# Ratings live on the 1-5 star scale the UI exposes.
+MIN_RATING = 1.0
+MAX_RATING = 5.0
+
+
 PROFILES: list[Profile] = [
     Profile(0, "Ana", "#E50914"),       # Netflix Red
     Profile(1, "Luis", "#2F6FEB"),      # Deep Blue
@@ -97,7 +102,18 @@ class CatalogService:
             self.rate(u, m, r)
 
     def rate(self, user_id: int, movie_id: int, rating: float) -> None:
-        """Sets rating in SparseMatrix and sets bit in user's BitSet."""
+        """Validates the rating, then stores it and sets the bit in the user's BitSet.
+
+        Validation runs before any mutation, so a rejected rating leaves the
+        matrix and the bitset exactly as they were.
+        """
+        if not isinstance(rating, (int, float)):
+            raise ValueError(f"rating debe ser numérico: {rating!r}")
+        if not MIN_RATING <= rating <= MAX_RATING:
+            raise ValueError(
+                f"rating fuera del rango [{MIN_RATING}, {MAX_RATING}]: {rating!r}"
+            )
+
         row = self._row(user_id)
         col = self._col(movie_id)
         self.matrix.set(row, col, rating)
