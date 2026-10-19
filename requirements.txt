@@ -1,0 +1,2 @@
+flet==0.84.0
+dex-framework==84.0.2
