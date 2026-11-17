@@ -22,6 +22,10 @@ GENRE_MAP = {
 }
 
 
+# Posters are loaded from TMDB's image CDN at runtime; w342 is enough for cards.
+POSTER_BASE_URL = "https://image.tmdb.org/t/p/w342/"
+
+
 @dataclass
 class Movie:
     id: int
@@ -29,6 +33,7 @@ class Movie:
     genre_mask: int
     year: int
     description: str
+    poster_url: str | None = None
 
     def has_genre(self, genre_bit: int) -> bool:
         """Bitwise AND to verify if movie contains a specific genre."""
@@ -52,19 +57,19 @@ class Movie:
 
 # Sample curated catalog
 CATALOG: list[Movie] = [
-    Movie(0, "Inception", GENRE_SCIFI | GENRE_THRILLER, 2010, "Un ladrón que roba secretos corporativos a través de los sueños recibe una tarea inversa."),
-    Movie(1, "The Dark Knight", GENRE_ACTION | GENRE_THRILLER | GENRE_DRAMA, 2008, "Batman enfrenta al Joker en una batalla por el alma de Gotham."),
-    Movie(2, "Interstellar", GENRE_SCIFI | GENRE_DRAMA, 2014, "Un equipo de exploradores viaja a través de un agujero de gusano para salvar a la humanidad."),
-    Movie(3, "The Matrix", GENRE_SCIFI | GENRE_ACTION, 1999, "Un hacker descubre la verdadera naturaleza de su realidad y su rol en la guerra."),
-    Movie(4, "Pulp Fiction", GENRE_THRILLER | GENRE_DRAMA, 1994, "Las vidas de dos matones, una esposa de gángster y un boxeador se entrelazan."),
-    Movie(5, "Forrest Gump", GENRE_DRAMA | GENRE_ROMANCE, 1994, "Las presidencias de Kennedy y Johnson a través de los ojos de un hombre de buen corazón."),
-    Movie(6, "The Grand Budapest Hotel", GENRE_COMEDY | GENRE_DRAMA, 2014, "Las aventuras de un conserje legendario en un famoso hotel europeo."),
-    Movie(7, "Spirited Away", GENRE_ANIMATION | GENRE_DRAMA, 2001, "Una niña ingresa a un mundo de dioses, brujas y espíritus."),
-    Movie(8, "Superbad", GENRE_COMEDY, 2007, "Dos amigos intentan comprar alcohol para una fiesta antes de graduarse."),
-    Movie(9, "Alien", GENRE_SCIFI | GENRE_HORROR, 1979, "La tripulación de una nave comercial se encuentra con una forma de vida letal."),
-    Movie(10, "Parasite", GENRE_THRILLER | GENRE_DRAMA, 2019, "Una familia sin trabajo se infiltra astutamente en la vida de una familia rica."),
-    Movie(11, "Whiplash", GENRE_DRAMA, 2014, "Un joven baterista de jazz es llevado al límite por un instructor despiadado."),
-    Movie(12, "Spider-Man: Into the Spider-Verse", GENRE_ANIMATION | GENRE_ACTION, 2018, "Miles Morales se convierte en Spider-Man y une fuerzas con héroes de otras dimensiones."),
-    Movie(13, "Get Out", GENRE_HORROR | GENRE_THRILLER, 2017, "Un joven afroamericano visita la misteriosa finca familiar de su novia."),
-    Movie(14, "La La Land", GENRE_ROMANCE | GENRE_DRAMA | GENRE_COMEDY, 2016, "Un pianista y una aspirante a actriz navegan sus carreras en Los Ángeles."),
+    Movie(0, "Inception", GENRE_SCIFI | GENRE_THRILLER, 2010, "Un ladrón que roba secretos corporativos a través de los sueños recibe una tarea inversa.", POSTER_BASE_URL + "xlaY2zyzMfkhk0HSC5VUwzoZPU1.jpg"),
+    Movie(1, "The Dark Knight", GENRE_ACTION | GENRE_THRILLER | GENRE_DRAMA, 2008, "Batman enfrenta al Joker en una batalla por el alma de Gotham.", POSTER_BASE_URL + "qJ2tW6WMUDux911r6m7haRef0WH.jpg"),
+    Movie(2, "Interstellar", GENRE_SCIFI | GENRE_DRAMA, 2014, "Un equipo de exploradores viaja a través de un agujero de gusano para salvar a la humanidad.", POSTER_BASE_URL + "yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg"),
+    Movie(3, "The Matrix", GENRE_SCIFI | GENRE_ACTION, 1999, "Un hacker descubre la verdadera naturaleza de su realidad y su rol en la guerra.", POSTER_BASE_URL + "dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg"),
+    Movie(4, "Pulp Fiction", GENRE_THRILLER | GENRE_DRAMA, 1994, "Las vidas de dos matones, una esposa de gángster y un boxeador se entrelazan.", POSTER_BASE_URL + "vQWk5YBFWF4bZaofAbv0tShwBvQ.jpg"),
+    Movie(5, "Forrest Gump", GENRE_DRAMA | GENRE_ROMANCE, 1994, "Las presidencias de Kennedy y Johnson a través de los ojos de un hombre de buen corazón.", POSTER_BASE_URL + "saHP97rTPS5eLmrLQEcANmKrsFl.jpg"),
+    Movie(6, "The Grand Budapest Hotel", GENRE_COMEDY | GENRE_DRAMA, 2014, "Las aventuras de un conserje legendario en un famoso hotel europeo.", POSTER_BASE_URL + "eWdyYQreja6JGCzqHWXpWHDrrPo.jpg"),
+    Movie(7, "Spirited Away", GENRE_ANIMATION | GENRE_DRAMA, 2001, "Una niña ingresa a un mundo de dioses, brujas y espíritus.", POSTER_BASE_URL + "39wmItIWsg5sZMyRUHLkWBcuVCM.jpg"),
+    Movie(8, "Superbad", GENRE_COMEDY, 2007, "Dos amigos intentan comprar alcohol para una fiesta antes de graduarse.", POSTER_BASE_URL + "ek8e8txUyUwd2BNqj6lFEerJfbq.jpg"),
+    Movie(9, "Alien", GENRE_SCIFI | GENRE_HORROR, 1979, "La tripulación de una nave comercial se encuentra con una forma de vida letal.", POSTER_BASE_URL + "vfrQk5IPloGg1v9Rzbh2Eg3VGyM.jpg"),
+    Movie(10, "Parasite", GENRE_THRILLER | GENRE_DRAMA, 2019, "Una familia sin trabajo se infiltra astutamente en la vida de una familia rica.", POSTER_BASE_URL + "7IiTTgloJzvGI1TAYymCfbfl3vT.jpg"),
+    Movie(11, "Whiplash", GENRE_DRAMA, 2014, "Un joven baterista de jazz es llevado al límite por un instructor despiadado.", POSTER_BASE_URL + "7fn624j5lj3xTme2SgiLCeuedmO.jpg"),
+    Movie(12, "Spider-Man: Into the Spider-Verse", GENRE_ANIMATION | GENRE_ACTION, 2018, "Miles Morales se convierte en Spider-Man y une fuerzas con héroes de otras dimensiones.", POSTER_BASE_URL + "iiZZdoQBEYBv6id8su7ImL0oCbD.jpg"),
+    Movie(13, "Get Out", GENRE_HORROR | GENRE_THRILLER, 2017, "Un joven afroamericano visita la misteriosa finca familiar de su novia.", POSTER_BASE_URL + "tFXcEccSQMf3lfhfXKSU9iRBpa3.jpg"),
+    Movie(14, "La La Land", GENRE_ROMANCE | GENRE_DRAMA | GENRE_COMEDY, 2016, "Un pianista y una aspirante a actriz navegan sus carreras en Los Ángeles.", POSTER_BASE_URL + "qEXy82LN57vO6OCey6HAdkBCiCH.jpg"),
 ]

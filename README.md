@@ -30,6 +30,11 @@ requirements.txt` funciona en una máquina limpia.
 python main.py
 ```
 
+Los pósters se descargan en tiempo de ejecución desde el CDN de imágenes de
+[TMDB](https://www.themoviedb.org) (`image.tmdb.org`), así que necesitan
+conexión a internet. Sin conexión, cada tarjeta muestra el color de su género
+en lugar del póster y la app sigue funcionando.
+
 ## Tests
 
 La suite usa `unittest` de la biblioteca estándar; no requiere dependencias

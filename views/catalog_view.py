@@ -573,12 +573,33 @@ class CatalogView:
             width=width or self.card_width,
             height=210,
             border_radius=8,
-            padding=12,
+            # The genre color shows until the poster loads, and stays if it never does.
             bgcolor=movie.get_primary_color(),
+            image=self._poster_image(movie),
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             border=ft.Border.all(1, "#374151" if self.dark_mode else "#D1D5DB"),
             ink=True,
             on_click=lambda e: self._open_movie_modal(movie),
-            content=DEx_Column(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=card_content),
+            content=self._shade(
+                DEx_Column(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=card_content),
+                padding=12,
+            ),
+        )
+
+    @staticmethod
+    def _poster_image(movie: Movie, alignment=ft.Alignment.CENTER) -> ft.DecorationImage | None:
+        if not movie.poster_url:
+            return None
+        return ft.DecorationImage(src=movie.poster_url, fit=ft.BoxFit.COVER, alignment=alignment)
+
+    @staticmethod
+    def _shade(content: ft.Control, padding: int, begin=ft.Alignment.TOP_CENTER, end=ft.Alignment.BOTTOM_CENTER) -> DEx_Container:
+        """Dark gradient over a poster so the text on top stays readable."""
+        return DEx_Container(
+            expand=True,
+            padding=padding,
+            gradient=ft.LinearGradient(begin=begin, end=end, colors=["#66000000", "#11000000", "#E6000000"]),
+            content=content,
         )
 
     def _scroll_row(self, controls: list) -> ft.Row:
@@ -592,11 +613,8 @@ class CatalogView:
         if not len(self.banner):
             return self._muted("Todavía no hay películas calificadas para destacar.")
         movie = self.banner.current()
-        return DEx_Container(
-            border_radius=12,
-            padding=20,
-            bgcolor=movie.get_primary_color(),
-            content=DEx_Column(
+        text_block = DEx_Column(
+                expand=True,
                 spacing=10,
                 controls=[
                     DEx_Row(
@@ -622,7 +640,30 @@ class CatalogView:
                         ],
                     ),
                 ],
+            )
+        row = [text_block]
+        if movie.poster_url:
+            # Shown whole at its 2:3 proportions; stretched across the banner a
+            # portrait poster would only show its top strip.
+            poster_width = 96 if self.compact else 150
+            row.append(
+                ft.Image(
+                    src=movie.poster_url,
+                    width=poster_width,
+                    height=poster_width * 3 // 2,
+                    fit=ft.BoxFit.COVER,
+                    border_radius=8,
+                )
+            )
+        return DEx_Container(
+            border_radius=12,
+            padding=20,
+            gradient=ft.LinearGradient(
+                begin=ft.Alignment.CENTER_LEFT,
+                end=ft.Alignment.CENTER_RIGHT,
+                colors=[movie.get_primary_color(), "#111827"],
             ),
+            content=DEx_Row(spacing=16, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=row),
         )
 
     def _play_movie(self, movie: Movie):
@@ -775,14 +816,18 @@ class CatalogView:
                 height=200 if self.compact else 280,
                 border_radius=12,
                 bgcolor=movie.get_primary_color(),
-                alignment=ft.Alignment.CENTER,
-                content=DEx_Column(
-                    horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                    alignment=ft.MainAxisAlignment.CENTER,
-                    controls=[
-                        DEx_Text("REPRODUCIENDO", size=11, weight=ft.FontWeight.BOLD, color="#FFFFFFCC", font_family=FONT_MONO),
-                        DEx_Text(movie.title, size=22, weight=ft.FontWeight.W_900, color="#FFFFFF", text_align=ft.TextAlign.CENTER),
-                    ],
+                image=self._poster_image(movie, alignment=ft.Alignment.TOP_CENTER),
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                content=self._shade(
+                    padding=16,
+                    content=DEx_Column(
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                        alignment=ft.MainAxisAlignment.END,
+                        controls=[
+                            DEx_Text("REPRODUCIENDO", size=11, weight=ft.FontWeight.BOLD, color="#FFFFFFCC", font_family=FONT_MONO),
+                            DEx_Text(movie.title, size=22, weight=ft.FontWeight.W_900, color="#FFFFFF", text_align=ft.TextAlign.CENTER),
+                        ],
+                    ),
                 ),
             )
             status = [self.progress_bar, self.lbl_player_time]
@@ -946,6 +991,7 @@ class CatalogView:
                     self.theme_btn,
                     self._build_profile_badge(),
                     self._build_metrics_block(),
+                    DEx_Text("Pósters: TMDB (themoviedb.org)", size=9, color=self._muted_color()),
                 ],
             ),
         )
