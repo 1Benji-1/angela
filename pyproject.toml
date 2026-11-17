@@ -1,0 +1,31 @@
+[project]
+name = "angela"
+version = "1.0.0"
+description = "Plataforma de recomendación de películas construida sobre estructuras de datos propias."
+requires-python = ">=3.10"
+dependencies = [
+    "flet==0.84.0",
+    "dex-framework==84.0.2",
+]
+
+[tool.flet]
+org = "com.angela"
+product = "Angela"
+company = "Angela"
+copyright = "Proyecto académico de Estructuras de Datos"
+
+[tool.flet.app]
+path = "."
+module = "main"
+# Only the app code goes into the package: no virtualenv, tests or notes.
+exclude = [
+    ".venv",
+    ".git",
+    ".atl",
+    ".codegraph",
+    "tests",
+    "odd",
+    "EXPOSICION.txt",
+    "README.md",
+    "requirements.txt",
+]
