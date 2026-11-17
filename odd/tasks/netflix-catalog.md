@@ -23,7 +23,7 @@ Branch: feat/netflix-catalog · Delivery: ask-on-risk · Test runner: `.venv/bin
 - T0 [x] Responsive layout + Spanish genre label · inline · 6473789
 - T1 [x] Stage 1: base structures with tests (S1-S9 models) · inline · b6603c4
 - T2 [x] Stage 2: controller logic (search, LRU, Mi lista, Top 10, queue, undo, history) · inline· aa03f79
-- T4 [ ] Posters via TMDB URLs on cards, banner and player · inline
+- T4 [x] Posters via TMDB URLs on cards, banner and player · inline · 073e752
 - T3 [x] Stage 3: Netflix-style screens (banner, carousel, search, back, player) keeping the responsive layout · inline · 7f193ce
 
 ## Log
