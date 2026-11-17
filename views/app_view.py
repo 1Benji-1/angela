@@ -15,7 +15,6 @@ class AppView:
         self.active_profile: Profile | None = None
         self.current_screen = "profile_select"  # 'profile_select' or 'catalog'
 
-        # Netflix views
         self.profile_view = ProfileView(
             on_select_profile=self._select_profile,
             on_toggle_theme=self._toggle_theme,
@@ -55,6 +54,7 @@ class AppView:
                 on_switch_profile=self._open_profile_picker,
                 on_toggle_theme=self._toggle_theme,
                 dark_mode=self.dark_mode,
+                run_task=self.page.run_task,
             )
             # Add modal dialog to page overlays
             self.page.overlay.append(self.catalog_view.detail_dialog)

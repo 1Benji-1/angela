@@ -61,27 +61,27 @@ class TestCatalogCompactLayout(unittest.TestCase):
         labels = [c.value for c in controls if isinstance(c, ft.Text)]
         self.assertIn(self.view.current_profile.name, labels)
 
-    def test_navigation_bar_has_the_three_sections(self):
+    def test_navigation_bar_has_the_four_sections(self):
         bar = self.view.navigation_bar
 
         self.assertTrue(isinstance(bar, ft.NavigationBar))
         self.assertEqual(
             [d.label for d in bar.destinations],
-            ["Catálogo", "Para ti", "Mis notas"],
+            ["Inicio", "Catálogo", "Mi lista", "Mis notas"],
         )
 
     def test_navigation_bar_switches_the_active_section(self):
         self.view.set_layout(PHONE_WIDTH)
         self.view.build()
 
-        for index, tab_id in enumerate(("catalog", "recommendations", "ratings")):
+        for index, tab_id in enumerate(("home", "catalog", "my_list", "ratings")):
             self.view.navigation_bar.selected_index = index
             self.view._on_nav_change(None)
             self.assertEqual(self.view.active_tab, tab_id)
 
     def test_switching_tabs_keeps_the_navigation_bar_in_sync(self):
         self.view._switch_tab("ratings")
-        self.assertEqual(self.view.navigation_bar.selected_index, 2)
+        self.assertEqual(self.view.navigation_bar.selected_index, 3)
 
     def test_two_cards_fit_side_by_side_on_a_phone(self):
         self.view.set_layout(PHONE_WIDTH)

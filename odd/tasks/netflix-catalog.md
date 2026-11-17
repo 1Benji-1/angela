@@ -21,8 +21,8 @@ Branch: feat/netflix-catalog · Delivery: ask-on-risk · Test runner: `.venv/bin
 
 - T0 [x] Responsive layout + Spanish genre label · inline · 6473789
 - T1 [x] Stage 1: base structures with tests (S1-S9 models) · inline · b6603c4
-- T2 [x] Stage 2: controller logic (search, LRU, Mi lista, Top 10, queue, undo, history) · inline
-- T3 [ ] Stage 3: Netflix-style screens (banner, carousel, search, back, player) keeping the responsive layout · inline
+- T2 [x] Stage 2: controller logic (search, LRU, Mi lista, Top 10, queue, undo, history) · inline· aa03f79
+- T3 [x] Stage 3: Netflix-style screens (banner, carousel, search, back, player) keeping the responsive layout · inline
 
 ## Log
 
@@ -33,3 +33,5 @@ Branch: feat/netflix-catalog · Delivery: ask-on-risk · Test runner: `.venv/bin
 - L5 T0 committed as 6473789 on feat/netflix-catalog; suite 127 OK.
 - L6 T1 committed b6603c4 (47 tests). Native assess: medium, review_due=false (under_budget).
 - L7 T2: search = hash table of title-word prefixes -> BitSet of columns (intersection for several words); top_rated walks SparseMatrix.column (new) into a Vector; banner CircularList; carousel CircularDoublyLinkedList; ProfileSession (LinkedList, LinkedQueue, LRUCache, LinkedStack undo); Navigator (LinkedStack). CatalogService id maps moved from dict to HashTable; differential check found None/1.5 ids raised TypeError instead of ValueError -> fixed (lookups of unsupported key types are absent) and pinned. Suite 207 OK.
+- L8 T3: CatalogView rewritten with 4 sections (Inicio, Catálogo, Mi lista, Mis notas), simulated player screen (20 ticks x 0.25 s via page.run_task), back button on Navigator, detail dialog with Reproducir ahora / Agregar a la cola / Mi lista, rating undo. Every section shows a caption naming its structure. Old layout tests updated from 3 to 4 sections. Suite 230 OK. RED for the new screen tests was not run separately before the rewrite.
+- L9 Real-app smoke (scratchpad script driving every screen): no exceptions; playback finished, LRU updated, rating prompt opened. Found the window manager opens the window maximized (1906 px) and ignores programmatic resizes, so no resize event fires on this desktop; the earlier "phone-sized preview" was never actually narrow. Compact layout verified by forcing page_width=390: renders with bottom bar, all tabs and player OK.

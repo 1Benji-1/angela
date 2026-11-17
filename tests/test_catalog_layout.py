@@ -66,11 +66,11 @@ class TestCatalogViewShell(unittest.TestCase):
 
         self.assertIn("STREAM", brand_labels)
 
-    def test_the_three_sections_are_stacked_in_the_rail(self):
+    def test_the_four_sections_are_stacked_in_the_rail(self):
         self.view.build()
 
         self.assertIsInstance(self.view.nav_tabs_column, ft.Column)
-        self.assertEqual(len(self.view.nav_tabs_column.controls), 3)
+        self.assertEqual(len(self.view.nav_tabs_column.controls), 4)
 
     def test_navigation_is_no_longer_a_top_row(self):
         self.view.build()
@@ -114,7 +114,7 @@ class TestCatalogViewShell(unittest.TestCase):
     def test_each_section_button_switches_the_active_section(self):
         self.view.build()
 
-        for tab_id in ("catalog", "recommendations", "ratings"):
+        for tab_id in ("home", "catalog", "my_list", "ratings"):
             self.view._switch_tab(tab_id)
             self.assertEqual(self.view.active_tab, tab_id)
             self.assertIsInstance(
