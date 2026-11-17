@@ -10,7 +10,20 @@ from dex_framework import (
 from models.movie import Movie, GENRE_MAP
 from models.metrics import Metrics
 from controllers.catalog_service import CatalogService, Profile
-from views.theme import safe_update, FONT_MONO
+from views.theme import safe_update, FONT_MONO, COMPACT_BREAKPOINT
+
+WIDE_PAGE_PADDING = 24
+COMPACT_PAGE_PADDING = 12
+CARD_WIDTH = 175
+CARD_SPACING = 14
+DIALOG_WIDTH = 420
+
+# (tab id, rail label, bottom bar label, bottom bar icon)
+TABS = [
+    ("catalog", "🎬 Catálogo General", "Catálogo", ft.Icons.MOVIE),
+    ("recommendations", "✨ Para ti", "Para ti", ft.Icons.AUTO_AWESOME),
+    ("ratings", "⭐ Mis Calificaciones", "Mis notas", ft.Icons.STAR),
+]
 
 
 class CatalogView:
@@ -33,10 +46,25 @@ class CatalogView:
         self.active_tab = "catalog"  # 'catalog', 'recommendations', 'ratings'
         self.selected_genre_mask = 0  # 0 means All
 
+        # Responsive layout state, driven by set_layout()
+        self.compact = False
+        self.page_padding = WIDE_PAGE_PADDING
+        self.card_width = CARD_WIDTH
+
         # Containers for each section
-        self.container_recommendations = DEx_Row(wrap=True, spacing=14, run_spacing=14)
-        self.container_my_ratings = DEx_Row(wrap=True, spacing=14, run_spacing=14)
-        self.container_catalog = DEx_Row(wrap=True, spacing=14, run_spacing=14)
+        self.container_recommendations = DEx_Row(wrap=True, spacing=CARD_SPACING, run_spacing=CARD_SPACING)
+        self.container_my_ratings = DEx_Row(wrap=True, spacing=CARD_SPACING, run_spacing=CARD_SPACING)
+        self.container_catalog = DEx_Row(wrap=True, spacing=CARD_SPACING, run_spacing=CARD_SPACING)
+
+        # Bottom navigation bar used on phone-width screens
+        self.navigation_bar = ft.NavigationBar(
+            selected_index=0,
+            on_change=self._on_nav_change,
+            destinations=[
+                ft.NavigationBarDestination(icon=icon, label=label)
+                for _, _, label, icon in TABS
+            ],
+        )
 
         # Section nav rail (vertical) and body
         self.nav_tabs_column = DEx_Column(
@@ -66,7 +94,7 @@ class CatalogView:
         self.detail_dialog = ft.AlertDialog(
             title=self.lbl_modal_title,
             content=DEx_Container(
-                width=420,
+                width=DIALOG_WIDTH,
                 content=DEx_Column(
                     spacing=12,
                     controls=[
@@ -100,6 +128,23 @@ class CatalogView:
             side=ft.BorderSide(1, "#4B5563" if self.dark_mode else "#D0D7DE"),
         )
         self.refresh()
+
+    def set_layout(self, page_width: float | None):
+        """Switches between the desktop rail and the phone layout.
+
+        An unknown width keeps the desktop layout. On a phone the cards shrink
+        so two of them fit side by side, and the detail dialog fits the screen.
+        """
+        self.compact = page_width is not None and page_width < COMPACT_BREAKPOINT
+        if self.compact:
+            self.page_padding = COMPACT_PAGE_PADDING
+            usable = page_width - 2 * self.page_padding
+            self.card_width = min(CARD_WIDTH, int((usable - CARD_SPACING) // 2))
+            self.detail_dialog.content.width = min(DIALOG_WIDTH, usable - 48)
+        else:
+            self.page_padding = WIDE_PAGE_PADDING
+            self.card_width = CARD_WIDTH
+            self.detail_dialog.content.width = DIALOG_WIDTH
 
     def set_profile(self, profile: Profile):
         self.current_profile = profile
@@ -207,7 +252,7 @@ class CatalogView:
             )
 
         return DEx_Container(
-            width=175,
+            width=self.card_width,
             height=210,
             border_radius=8,
             padding=12,
@@ -230,20 +275,19 @@ class CatalogView:
 
     def _switch_tab(self, tab_id: str):
         self.active_tab = tab_id
+        self.navigation_bar.selected_index = [t[0] for t in TABS].index(tab_id)
         self._update_tab_buttons()
         self._render_active_section()
-        safe_update(self.section_body)
+        safe_update(self.section_body, self.navigation_bar)
+
+    def _on_nav_change(self, e):
+        self._switch_tab(TABS[self.navigation_bar.selected_index][0])
 
     def _update_tab_buttons(self):
         # Rail labels stay short so they fit the 232px sidebar; the section
         # headers spell the full name out.
-        tabs = [
-            ("catalog", "🎬 Catálogo General"),
-            ("recommendations", "✨ Para ti"),
-            ("ratings", "⭐ Mis Calificaciones"),
-        ]
         buttons = []
-        for tab_id, label in tabs:
+        for tab_id, label, _, _ in TABS:
             is_active = self.active_tab == tab_id
             if is_active:
                 buttons.append(
@@ -461,8 +505,6 @@ class CatalogView:
         height for that spacer to distribute and it collapses to nothing.
         """
         text_muted_color = "#9CA3AF" if self.dark_mode else "#4B5563"
-        profile_badge_bg = "#1F2937" if self.dark_mode else "#E5E7EB"
-        profile_badge_text = "#FFFFFF" if self.dark_mode else "#111827"
 
         return DEx_Container(
             width=232,
@@ -488,32 +530,71 @@ class CatalogView:
                     # Dark / Light theme toggle button
                     self.theme_btn,
                     # Profile switcher badge
-                    DEx_Container(
-                        padding=ft.padding.symmetric(horizontal=10, vertical=8),
-                        border_radius=20,
-                        bgcolor=profile_badge_bg,
-                        ink=True,
-                        on_click=lambda e: self.on_switch_profile() if self.on_switch_profile else None,
-                        content=DEx_Row(
-                            spacing=8,
-                            controls=[
-                                DEx_Container(
-                                    width=22,
-                                    height=22,
-                                    border_radius=11,
-                                    bgcolor=self.current_profile.color,
-                                    alignment=ft.Alignment.CENTER,
-                                    content=DEx_Text(self.current_profile.name[0], size=11, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
-                                ),
-                                DEx_Text(self.current_profile.name, size=13, weight=ft.FontWeight.W_600, color=profile_badge_text),
-                                DEx_Text("⇄", size=12, color=text_muted_color),
-                            ],
-                        ),
-                    ),
+                    self._build_profile_badge(),
                     # Sparse matrix footprint, at the foot of the rail
                     self._build_metrics_block(),
                 ],
             ),
+        )
+
+    def _build_profile_badge(self) -> DEx_Container:
+        """Pill with the active profile; tapping it opens the profile picker."""
+        text_muted_color = "#9CA3AF" if self.dark_mode else "#4B5563"
+        return DEx_Container(
+            padding=ft.padding.symmetric(horizontal=10, vertical=8),
+            border_radius=20,
+            bgcolor="#1F2937" if self.dark_mode else "#E5E7EB",
+            ink=True,
+            on_click=lambda e: self.on_switch_profile() if self.on_switch_profile else None,
+            content=DEx_Row(
+                spacing=8,
+                tight=True,
+                controls=[
+                    DEx_Container(
+                        width=22,
+                        height=22,
+                        border_radius=11,
+                        bgcolor=self.current_profile.color,
+                        alignment=ft.Alignment.CENTER,
+                        content=DEx_Text(self.current_profile.name[0], size=11, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                    ),
+                    DEx_Text(
+                        self.current_profile.name,
+                        size=13,
+                        weight=ft.FontWeight.W_600,
+                        color="#FFFFFF" if self.dark_mode else "#111827",
+                    ),
+                    DEx_Text("⇄", size=12, color=text_muted_color),
+                ],
+            ),
+        )
+
+    def _build_compact(self) -> ft.Control:
+        """Phone layout: a top bar, the section body, and the metrics last.
+
+        Section navigation lives in ``navigation_bar``, which the app view
+        pins to the bottom of the page.
+        """
+        return DEx_Column(
+            spacing=16,
+            controls=[
+                DEx_Row(
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    controls=[
+                        DEx_Text(
+                            "STREAM",
+                            size=22,
+                            weight=ft.FontWeight.W_900,
+                            color="#E50914",
+                            font_family=FONT_MONO,
+                        ),
+                        self._build_profile_badge(),
+                    ],
+                ),
+                DEx_Row(alignment=ft.MainAxisAlignment.END, controls=[self.theme_btn]),
+                self.section_body,
+                self._build_metrics_block(),
+            ],
         )
 
     def build(self) -> ft.Control:
@@ -521,6 +602,9 @@ class CatalogView:
 
         self._update_tab_buttons()
         self.refresh()
+
+        if self.compact:
+            return self._build_compact()
 
         return DEx_Row(
             spacing=0,

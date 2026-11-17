@@ -15,7 +15,7 @@ GENRE_MAP = {
     GENRE_COMEDY: ("Comedia", "#9C6B17"),       # Dark Amber
     GENRE_DRAMA: ("Drama", "#1D477C"),          # Deep Navy
     GENRE_SCIFI: ("Ciencia Ficción", "#1B5E50"),# Dark Teal
-    GENRE_THRILLER: ("Thriller", "#3E2763"),    # Deep Purple
+    GENRE_THRILLER: ("Suspenso", "#3E2763"),    # Deep Purple
     GENRE_ROMANCE: ("Romance", "#8A2A56"),      # Wine
     GENRE_ANIMATION: ("Animación", "#256338"),  # Forest
     GENRE_HORROR: ("Terror", "#31353D"),        # Charcoal

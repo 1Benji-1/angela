@@ -27,7 +27,10 @@ class AppView:
         # Root container
         self.root_container = DEx_Container(expand=True)
 
+        self.page_width = getattr(page, "width", None)
+
         self._configure_page()
+        self.page.on_resize = self._on_resize
 
     def _configure_page(self):
         self.page.title = "Plataforma de Recomendación de Películas"
@@ -35,6 +38,12 @@ class AppView:
         self.page.bgcolor = "#111827" if self.dark_mode else "#F9FAFB"
         self.page.padding = 24
         self.page.scroll = ft.ScrollMode.AUTO
+
+    def _on_resize(self, e):
+        """Re-renders so the layout follows the new width (rail vs bottom bar)."""
+        self.page_width = getattr(e, "width", None) or self.page.width
+        self._render_current_screen()
+        self.page.update()
 
     def _select_profile(self, profile: Profile):
         self.active_profile = profile
@@ -74,9 +83,18 @@ class AppView:
 
     def _render_current_screen(self):
         if self.current_screen == "profile_select":
+            self.profile_view.set_layout(self.page_width)
             self.root_container.content = self.profile_view.build()
+            self.page.navigation_bar = None
+            self.page.padding = 12 if self.profile_view.compact else 24
         else:
+            self.catalog_view.set_layout(self.page_width)
             self.root_container.content = self.catalog_view.build()
+            # The bottom bar replaces the rail only on phone-width screens.
+            self.page.navigation_bar = (
+                self.catalog_view.navigation_bar if self.catalog_view.compact else None
+            )
+            self.page.padding = self.catalog_view.page_padding
 
     def build(self) -> ft.Control:
         self._render_current_screen()

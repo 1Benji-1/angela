@@ -7,7 +7,7 @@ from dex_framework import (
     DEx_OutlinedButton,
 )
 from controllers.catalog_service import Profile, PROFILES
-from views.theme import FONT_MONO
+from views.theme import FONT_MONO, COMPACT_BREAKPOINT
 
 
 class ProfileView:
@@ -26,8 +26,14 @@ class ProfileView:
         # The service owns the profiles; the module constant is only a fallback.
         self.profiles = list(PROFILES if profiles is None else profiles)
 
+        self.compact = False
+
     def set_theme(self, dark_mode: bool):
         self.dark_mode = dark_mode
+
+    def set_layout(self, page_width: float | None):
+        """Uses a smaller title on phone-width screens; unknown width stays wide."""
+        self.compact = page_width is not None and page_width < COMPACT_BREAKPOINT
 
     def _build_profile_card(self, profile: Profile) -> DEx_Container:
         name_color = "#E5E5E5" if self.dark_mode else "#1F2328"
@@ -101,7 +107,7 @@ class ProfileView:
                         controls=[
                             DEx_Text(
                                 "¿Quién está viendo?",
-                                size=34,
+                                size=26 if self.compact else 34,
                                 weight=ft.FontWeight.W_700,
                                 color=title_color,
                             ),
