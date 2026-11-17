@@ -65,6 +65,15 @@ class TestHashTable(unittest.TestCase):
         self.assertEqual(HashTable._hash_key("matrix"), HashTable._hash_key("matrix"))
         self.assertNotEqual(HashTable._hash_key("matrix"), HashTable._hash_key("xirtam"))
 
+    def test_unsupported_key_type_is_absent_on_lookup_but_rejected_on_put(self):
+        table = HashTable()
+
+        self.assertIsNone(table.get(None))
+        self.assertNotIn(1.5, table)
+        self.assertFalse(table.remove(None))
+        with self.assertRaises(TypeError):
+            table.put(None, 1)
+
     def test_keys_values_items(self):
         table = HashTable()
         table.put("a", 1)

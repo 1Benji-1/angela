@@ -20,8 +20,8 @@ Branch: feat/netflix-catalog · Delivery: ask-on-risk · Test runner: `.venv/bin
 ## Tasks
 
 - T0 [x] Responsive layout + Spanish genre label · inline · 6473789
-- T1 [ ] Stage 1: base structures with tests (S1-S9 models) · inline
-- T2 [ ] Stage 2: controller logic (search, LRU, Mi lista, Top 10, queue, undo, history) · inline
+- T1 [x] Stage 1: base structures with tests (S1-S9 models) · inline · b6603c4
+- T2 [x] Stage 2: controller logic (search, LRU, Mi lista, Top 10, queue, undo, history) · inline
 - T3 [ ] Stage 3: Netflix-style screens (banner, carousel, search, back, player) keeping the responsive layout · inline
 
 ## Log
@@ -31,3 +31,5 @@ Branch: feat/netflix-catalog · Delivery: ask-on-risk · Test runner: `.venv/bin
 - L3 user: "no, solo me pidio que use todas las que vaya a usar, aprovechando lo maximo de cada estructura de datos, no es obligatorio que todas esten en el proyecto" → polynomial dropped.
 - L4 user accepted the 10-structure table, simulated playback, and the "Cola de reproducción" naming: "ok, entonces hagamoslo asi".
 - L5 T0 committed as 6473789 on feat/netflix-catalog; suite 127 OK.
+- L6 T1 committed b6603c4 (47 tests). Native assess: medium, review_due=false (under_budget).
+- L7 T2: search = hash table of title-word prefixes -> BitSet of columns (intersection for several words); top_rated walks SparseMatrix.column (new) into a Vector; banner CircularList; carousel CircularDoublyLinkedList; ProfileSession (LinkedList, LinkedQueue, LRUCache, LinkedStack undo); Navigator (LinkedStack). CatalogService id maps moved from dict to HashTable; differential check found None/1.5 ids raised TypeError instead of ValueError -> fixed (lookups of unsupported key types are absent) and pinned. Suite 207 OK.

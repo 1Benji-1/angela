@@ -1,8 +1,14 @@
+import unicodedata
 from dataclasses import dataclass
 from models.sparse_matrix import SparseMatrix
 from models.bitset import BitSet
+from models.hash_table import HashTable
+from models.vector import Vector
+from models.circular_list import CircularList
+from models.circular_doubly_linked_list import CircularDoublyLinkedList
 from models.movie import Movie, CATALOG
 from models.recommender import LIKE_THRESHOLD, Recommender
+from controllers.profile_session import ProfileSession
 
 
 @dataclass
@@ -39,8 +45,15 @@ class CatalogService:
         self.profiles = list(PROFILES if profiles is None else profiles)
         self.movies = list(CATALOG if movies is None else movies)
 
-        self._profile_row = {profile.id: row for row, profile in enumerate(self.profiles)}
-        self._movie_col = {movie.id: col for col, movie in enumerate(self.movies)}
+        # id -> matrix slot, and id -> object, all in hand-made hash tables.
+        self._profile_row = HashTable()
+        for row, profile in enumerate(self.profiles):
+            self._profile_row.put(profile.id, row)
+        self._movie_col = HashTable()
+        self._movies_by_id = HashTable()
+        for col, movie in enumerate(self.movies):
+            self._movie_col.put(movie.id, col)
+            self._movies_by_id.put(movie.id, movie)
 
         # A duplicated id would make one of the two rows unreachable through the
         # maps, which is silent data loss rather than a visible error.
@@ -55,6 +68,9 @@ class CatalogService:
             row: BitSet() for row in range(len(self.profiles))
         }
         self.recommender = Recommender(self.matrix, self.bitsets)
+
+        self._title_index = self._build_title_index()
+        self._sessions = HashTable()  # profile id -> ProfileSession
 
         if initial_ratings is None:
             self._seed_initial_ratings()
@@ -179,3 +195,115 @@ class CatalogService:
             results.append((self.movies[col], score, reason))
 
         return results, sim_names, cand_count
+
+    # ------------------------------------------------------------------
+    # Lookup and search (hash table + set)
+    # ------------------------------------------------------------------
+
+    def movie_by_id(self, movie_id: int) -> Movie | None:
+        return self._movies_by_id.get(movie_id)
+
+    def _build_title_index(self) -> HashTable:
+        """Maps every prefix of every title word to the set of its columns.
+
+        "the matrix" stores "t", "th", "the", "m", "ma", ... each pointing to a
+        BitSet of movie columns. Typing a prefix is then one hash lookup
+        instead of a scan over every title.
+        """
+        index = HashTable()
+        for col, movie in enumerate(self.movies):
+            for word in _words(movie.title):
+                for end in range(1, len(word) + 1):
+                    prefix = word[:end]
+                    columns = index.get(prefix)
+                    if columns is None:
+                        columns = BitSet()
+                        index.put(prefix, columns)
+                    columns.add(col)
+        return index
+
+    def search(self, query: str) -> list[Movie]:
+        """Movies whose title has a word starting with each query word.
+
+        Each query word is one hash lookup; several words intersect their
+        sets, so "the gra" keeps only titles matching both. Results follow
+        catalog order. Case and accents are ignored.
+        """
+        terms = _words(query)
+        if not terms:
+            return []
+        matches = None
+        for term in terms:
+            columns = self._title_index.get(term)
+            if columns is None:
+                return []
+            matches = columns if matches is None else matches.intersection(columns)
+        return [self.movies[col] for col in matches]
+
+    # ------------------------------------------------------------------
+    # Rankings (matrix columns + vector, circular lists)
+    # ------------------------------------------------------------------
+
+    def top_rated(self, k: int = 10) -> Vector:
+        """The k best movies as (movie, average, votes), in a Vector.
+
+        Each average walks one column of the sparse matrix, touching only the
+        users who rated that movie. Unrated movies are left out. Ties on the
+        average go to the movie with more votes, then to catalog order.
+        """
+        ranking = Vector(capacity=len(self.movies))
+        for col, movie in enumerate(self.movies):
+            total, votes = 0.0, 0
+            for _, value in self.matrix.column(col):
+                total += value
+                votes += 1
+            if votes:
+                ranking.append((movie, total / votes, votes))
+        # Two stable passes: votes first, then average, so votes break ties.
+        ranking.sort(key=lambda entry: entry[2], reverse=True)
+        ranking.sort(key=lambda entry: entry[1], reverse=True)
+        return ranking.first(k)
+
+    def featured_banner(self, k: int = 5) -> CircularList:
+        """The top k movies on a circular list the banner rotates through."""
+        banner = CircularList()
+        for movie, _, _ in self.top_rated(k):
+            banner.append(movie)
+        return banner
+
+    def recommendation_carousel(self, user_id: int, k: int = 8) -> CircularDoublyLinkedList:
+        """Recommendations on a circular doubly linked list for the ← → carousel."""
+        carousel = CircularDoublyLinkedList()
+        for movie, _, _ in self.get_recommendations(user_id, k=k)[0]:
+            carousel.append(movie)
+        return carousel
+
+    # ------------------------------------------------------------------
+    # Per-profile sessions
+    # ------------------------------------------------------------------
+
+    def session(self, user_id: int) -> ProfileSession:
+        """The profile's session (Mi lista, cola, recientes, deshacer), created once."""
+        self._row(user_id)  # rejects unknown profiles
+        current = self._sessions.get(user_id)
+        if current is None:
+            current = ProfileSession(self, user_id)
+            self._sessions.put(user_id, current)
+        return current
+
+
+def _words(text: str) -> list[str]:
+    """Lowercase, accent-free alphanumeric words of text."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    plain = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    words, current = [], ""
+    for ch in plain:
+        if ch.isalnum():
+            current += ch
+        elif current:
+            words.append(current)
+            current = ""
+    if current:
+        words.append(current)
+    return words
+

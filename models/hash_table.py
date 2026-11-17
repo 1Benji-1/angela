@@ -60,7 +60,11 @@ class HashTable:
             self._resize(self._capacity * 2)
 
     def get(self, key, default=None):
-        entry = self._buckets[self._index(key)]
+        """Value for key; a key of an unsupported type can never be stored, so it is absent."""
+        try:
+            entry = self._buckets[self._index(key)]
+        except TypeError:
+            return default
         while entry is not None:
             if entry.key == key:
                 return entry.value
@@ -68,7 +72,10 @@ class HashTable:
         return default
 
     def remove(self, key) -> bool:
-        i = self._index(key)
+        try:
+            i = self._index(key)
+        except TypeError:
+            return False
         previous = None
         entry = self._buckets[i]
         while entry is not None:

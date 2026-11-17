@@ -165,5 +165,19 @@ class SparseMatrix:
             cur = cur.right
         return cur.value if cur and cur.col == col else default
 
+    def column(self, col):
+        """Yields (row, value) for the cells of col, walking its down links.
+
+        This is the orthogonal half of the structure: a column is reached
+        without touching any row that has nothing in it.
+        """
+        if not 0 <= col < self.n_cols:
+            raise IndexError("Índice fuera de rango")
+        header, _ = self._find_header(self._cols, col, False)
+        cur = header.first if header else None
+        while cur:
+            yield cur.row, cur.value
+            cur = cur.down
+
     def size(self):
         return self._size
